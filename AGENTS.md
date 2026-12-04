@@ -1,0 +1,11 @@
+# Bangkok CCTV Image Analysis
+
+Analyze vehicle detections by road and time using Bangkok CCTV snapshots. The instructor supplied `data/raw/cctv_images/` and `data/raw/cctv_info.csv`. Treat both as immutable. The BKK_CCTV backup is inherited work. Verify its provenance before relying on any component.
+
+- Read [project status](docs/PROJECT_STATUS.md) and [handoff](docs/HANDOFF.md) at the start of each session. Review Git status, recent commits, and the relevant technical notes.
+- Meet the [course requirements](docs/PROJECT_REQUIREMENTS.md). The web collection threshold is three independent simple sources, or one interactive source that genuinely requires advanced scraping. Keep collection evidence separate from Data Engineering.
+- Follow the [architecture](docs/ARCHITECTURE.md) and [pipeline](docs/DATA_PIPELINE.md). Keep the prepared dashboard dataset available until a validated replacement exists. Use relative, configurable paths, stable keys, explicit run scope, and documented input and output contracts.
+- Validate schema, coverage, timestamps, joins, image states, and model provenance. Keep observed zero separate from missing or failed inference. Headline the four coarse vehicle classes. Report detections per analyzed image and sample counts. Snapshots cannot establish traffic flow, unique vehicles, or routes.
+- Reuse existing Pandas, Streamlit, Altair, and PyDeck logic. Follow the [visualization guidelines](docs/VISUALIZATION_GUIDELINES.md). Run `python -m unittest discover -s tests -v` and the relevant smoke tests before merging.
+- Git and GitHub authorization is exclusive to `https://github.com/DetectiveGot/dsde-project`. Verify the fetch and push URLs before remote operations. Preserve other changes. Work on feature branches, commit tested work with Conventional Commit messages, and reconcile the remote before merging. Honor checks and branch protections. Never force-push or commit secrets, private paths, raw images, model weights, or large outputs.
+- Update status and handoff with actual results and blockers at each milestone. Record evidence in the relevant data, validation, insights, decisions, and changelog documents. Use a tested commit in handoff references rather than a self-referential hash. Report failures and unverified claims explicitly.

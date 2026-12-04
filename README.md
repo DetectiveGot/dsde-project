@@ -2,6 +2,8 @@
 
 The dashboard explores vehicle detections in CCTV snapshots across Bangkok. All timestamps use Bangkok local time (UTC+7). Filter dates, hours, weekdays, roads, cameras, and vehicle labels from the sidebar. Filters apply across the dashboard.
 
+Shared instructions are in [AGENTS.md](AGENTS.md). See the [project status](docs/PROJECT_STATUS.md), [architecture](docs/ARCHITECTURE.md), [pipeline](docs/DATA_PIPELINE.md), [sources](docs/DATA_SOURCES.md), and [handoff](docs/HANDOFF.md) for implementation and provenance.
+
 | Dashboard section | What it shows |
 | --- | --- |
 | Overview | Vehicle detections, cameras with observations, analyzed images, average detections per image, and overall composition. |
@@ -22,10 +24,10 @@ python -m streamlit run traffic_dashboard.py
 The prepared dashboard dataset is at `data/processed/traffic_analysis/camera_hour.csv.gz`. Running the dashboard only requires this prepared file. To rebuild it when the source exports are available, pass their location and optionally the raw archive directory.
 
 ```powershell
-python src/traffic_analysis.py --source-dir path/to/BKK_CCTV --images-dir ../cctv_images/cctv_images
+python src/traffic_analysis.py --source-dir path/to/validated-export --images-dir data/raw/cctv_images
 ```
 
-You can run `python src/traffic_analysis.py` if you only have the CSV exports. This retains the processed-image counts and known rejection counts. Archive totals will be blank. `--images-dir` accepts the directory containing the camera-ID folders. The pipeline reads filenames for coverage and does not open the images. `--source-dir` points to an alternative export root with the same layout. It defaults to `other/BKK_CCTV`.
+Omit `--images-dir` if you only have the CSV exports. This retains the processed-image counts and known rejection counts, with archive totals blank. `--images-dir` accepts the directory containing the camera-ID folders. The legacy build reads filenames for coverage. Supply `--source-dir` if the default `other/BKK_CCTV` is unavailable. The independent inference workflow and collection status are tracked in the [pipeline](docs/DATA_PIPELINE.md).
 
 ## Existing inputs
 
