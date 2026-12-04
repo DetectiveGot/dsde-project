@@ -28,6 +28,18 @@ For independent metadata and image validation install `requirements-pipeline.txt
 
 The [pipeline guide](docs/DATA_PIPELINE.md) covers the pinned model, provider collection, independent pilot, and resumable full-run command. The trusted checkpoint goes in `models/yolo26l.pt`. Keep weights, raw data, and generated artifacts outside Git.
 
+### Teammate setup
+
+```powershell
+git clone --branch main https://github.com/DetectiveGot/dsde-project.git
+cd dsde-project
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-traffic.txt
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+For the dashboard, transfer the prepared `data/processed/traffic_analysis/camera_hour.csv.gz` from the authorized project handoff. For the independent route, place the instructor's two inputs under `data/raw/`, verify the checkpoint against `models/yolo26l.provenance.json`, and follow the [pipeline commands](docs/DATA_PIPELINE.md). The [source registry](docs/DATA_SOURCES.md) records verified acquisitions and raw-response checksums. Local provider snapshots and generated CSVs are ignored by Git. Recollect public data or transfer permitted copies alongside their provenance.
+
 The prepared dashboard dataset is at `data/processed/traffic_analysis/camera_hour.csv.gz`. Running the dashboard only requires this prepared file. To rebuild it when the source exports are available, pass their location and optionally the raw archive directory.
 
 ```powershell

@@ -15,7 +15,7 @@ import pandas as pd
 
 from src.cctv_ingest import INVENTORY_DIR, RAW_DIR, file_digest, write_atomic, write_csv, write_json
 from src.collect_external import EXTERNAL_DIR, parse_calendar, road_records, weather_records
-from src.traffic_analysis import DEFAULT_OUTPUT, HOUR_KEY, UNKNOWN_ROAD, camera_metadata
+from src.traffic_analysis import DEFAULT_OUTPUT, HOUR_KEY, UNKNOWN_ROAD, camera_metadata, write_gzip_csv
 
 
 SEARCH_RADIUS_M = 90
@@ -137,7 +137,7 @@ def enrich(input_file, output, external, inventory):
             "road_status_by_camera": result[["camera_id", "road_match_status"]].drop_duplicates()["road_match_status"].value_counts().to_dict(),
             "road_matched_observed_cells": int(supported["road_class"].notna().sum()),
             "provider_hashes": {source["provider"]: source["sha256"] for source in (road_source, weather_source, calendar_source)}}
-    write_atomic(output, lambda pending: result.to_csv(pending, index=False, compression="gzip"))
+    write_atomic(output, lambda pending: write_gzip_csv(pending, result))
     write_csv(output.with_suffix("").with_suffix(".road-crosswalk.csv"), crosswalk)
     info["output_sha256"] = file_digest(output)
     write_json(output.with_suffix("").with_suffix(".provenance.json"), info)

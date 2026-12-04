@@ -1,6 +1,7 @@
 """Build and summarize Bangkok CCTV snapshot observations from saved results."""
 
 import argparse
+import gzip
 import hashlib
 import json
 from pathlib import Path
@@ -249,6 +250,11 @@ def validate_run(run_dir):
     return run
 
 
+def write_gzip_csv(path, frame):
+    with path.open("wb") as output, gzip.GzipFile(filename="", mode="wb", fileobj=output, mtime=0) as compressed:
+        frame.to_csv(compressed, index=False, encoding="utf-8", lineterminator="\n")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     inputs = parser.add_mutually_exclusive_group()
@@ -278,7 +284,7 @@ def main():
     with NamedTemporaryFile(dir=args.output.parent, suffix=".tmp", delete=False) as output:
         temporary = Path(output.name)
     try:
-        cells.to_csv(temporary, index=False, compression="gzip")
+        write_gzip_csv(temporary, cells)
         temporary.replace(args.output)
     finally:
         temporary.unlink(missing_ok=True)

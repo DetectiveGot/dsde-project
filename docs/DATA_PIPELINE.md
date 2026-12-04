@@ -20,3 +20,9 @@ The baseline build never opens the images to run YOLO. The `--source-dir` option
 6. For an enriched pilot run `python -m src.enrich_traffic --input data/interim/pilot/camera_hour.csv.gz --output data/interim/pilot/camera_hour_external.csv.gz`. The original inference and camera-hour artifacts remain separate. Generate findings with `python -m src.traffic_insights --dataset data/interim/pilot/camera_hour_external.csv.gz`.
 
 After validating the device and review scope, run `python -m src.cctv_inference --full --device 0 --batch 8 --output-dir data/interim/runs/yolo26l-full-01` in a CUDA-enabled environment. Repeat the identical command to resume. Use `--retry-errors` to retry recorded inference failures. CPU is the default; the tested pilot rate would imply roughly 134 hours on this CPU at the same settings. GPU throughput has not been measured. The full inference run has not been executed.
+
+## Package verification
+
+Use the prepared baseline checksum `d44b0046f41d88abfc7ea48d9c5bd7880e8b8df311a09a2c01ca1270ec607344` for the inherited artifact in this handoff. Provider raw artifacts have separate receipts in [sources](DATA_SOURCES.md). Every independent inference export has a digest in `run.json`; every enriched artifact has a companion provenance JSON. Generated camera-hour gzip exports omit temporary names and timestamps for reproducibility. Transfer the required outputs out of band, with their manifests.
+
+The clean clone verified aggregation, enrichment and dashboard rendering through Streamlit's automated interface. Tested runtime versions included Python 3.12.15 with Pandas 3.0.6 for intake/inference and Streamlit 1.68.0, Altair 6.3.0, PyDeck 0.9.3 and Pandas 3.1.2 for dashboard checks. The same-host clone reused known Python environments.

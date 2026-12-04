@@ -6,10 +6,20 @@ import unittest
 import pandas as pd
 
 from src.cctv_inference import clean_boxes, export_run, open_run, write_result
-from src.traffic_analysis import detection_images, validate_run
+from src.traffic_analysis import detection_images, validate_run, write_gzip_csv
 
 
 class InferenceOutputTest(unittest.TestCase):
+    def test_gzip_output_is_independent_of_temporary_filename(self):
+        with TemporaryDirectory() as folder:
+            first = Path(folder) / "first.csv.gz"
+            second = Path(folder) / "second.csv.gz"
+            frame = pd.DataFrame({"camera_id": ["001"], "images": [1], "vehicles": [0]})
+            write_gzip_csv(first, frame)
+            write_gzip_csv(second, frame)
+            self.assertEqual(first.read_bytes(), second.read_bytes())
+            self.assertEqual(pd.read_csv(first)["vehicles"].tolist(), [0])
+
     def test_clean_boxes_clips_and_rejects_invalid_boxes(self):
         rows = [(-4, 3, 18, 22, .9, 1), (1, 1, 4, 4, .9, 2),
                 (10, 10, 8, 20, .7, 1), (float("nan"), 1, 3, 4, .9, 1)]

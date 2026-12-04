@@ -9,4 +9,4 @@
 | Insights | Completed | The Insights tab and CLI reproduce matched results. [Analysis insights](ANALYSIS_INSIGHTS.md) contains numerical evidence and limitations. |
 | Submission package | Cannot Verify | The workspace does not verify presentation slides, video, or uploaded links. |
 
-The prepared baseline contains 60,147 analyzed images and 560,062 retained detections across 100 cameras. Keep it as a fallback while validating a future full inference run. The dashboard milestone passed 22 tests, live localhost health, and Streamlit smoke checks on all available dataset scopes. The browser preview host was unavailable.
+The prepared baseline contains 60,147 analyzed images and 560,062 retained detections across 100 cameras. Keep it as a fallback while validating a future full inference run. The implementation passed 23 tests, live localhost health, and Streamlit smoke checks on all available dataset scopes. A fresh clone rebuilt the saved independent pilot from staged outputs and provider artifacts. The browser preview host was unavailable, and a second physical machine has not been tested.

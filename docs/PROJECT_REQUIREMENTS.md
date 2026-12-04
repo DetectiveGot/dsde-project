@@ -17,3 +17,5 @@ The instructor specification is `2110403_2026s1_Project_CEDT.pdf`, pages 2–10.
 - [ ] Unlisted or public 15-minute YouTube video explaining data, showing how the four components connect, and demonstrating findings.
 - [ ] Post the video link and brief project description in `#project-showroom` on Discord.
 - [ ] Verify both links in a signed-out browser before the deadline.
+
+Suggested demo order: show the data and provenance diagram, explain the three independent collections and the scoped YOLO pilot, demonstrate the baseline and pilot selector, then walk through the matched time and weather findings. Reserve time for coverage and limitations. [Architecture](ARCHITECTURE.md) · [Verified findings](ANALYSIS_INSIGHTS.md)
