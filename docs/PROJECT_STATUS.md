@@ -2,7 +2,7 @@
 
 | Requirement | Status | Evidence and next work |
 | --- | --- | --- |
-| Web collection | Missing | No verified collectors in the audited baseline. Acquire and validate three independent sources. |
+| Web collection | Partially Completed | Collected and verified 168 Open-Meteo hours and 19 Bank of Thailand calendar entries. A complete road response is pending. |
 | Data Engineering | Partially Completed | Official intake reconciled 61,319 images across 100 cameras. Every file decoded, with 9 low-light flags and no duplicate exclusions. Independent inference is pending. |
 | Data Science | Completed | Normalized and matched-sample comparisons are implemented and reproduced on saved detections. Recalculate after data changes. |
 | BI Dashboard | Completed | Five tabs generated 17 charts and one map in the audit smoke test. Test browser rendering and accessibility. |

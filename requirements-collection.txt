@@ -1,0 +1,2 @@
+-r requirements-pipeline.txt
+pypdf>=6,<7

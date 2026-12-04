@@ -6,7 +6,7 @@ flowchart LR
     Intake --> Infer[Planned independent YOLO run]
     Legacy[Validated legacy exports] --> Aggregate[Camera-hour aggregation]
     Infer --> Aggregate
-    Providers[Independent web providers] --> External[Planned external validation and joins]
+    Providers[Independent web providers] --> External[External collectors and planned joins]
     Aggregate --> External
     Aggregate --> Dashboard[Streamlit dashboard]
     External --> Dashboard
