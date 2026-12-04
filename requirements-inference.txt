@@ -1,0 +1,4 @@
+-r requirements-pipeline.txt
+torch==2.9.1
+torchvision==0.24.1
+ultralytics==8.4.216

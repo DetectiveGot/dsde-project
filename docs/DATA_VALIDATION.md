@@ -9,3 +9,11 @@
 - The detailed export matches 10,915 boxes and supplies 10,342 non-Unknown labels. It differs from the notebook output and declared confidence cutoff. Use it for exploration only.
 - Fifty-eight cameras are assigned to 28 named roads based on location text. Verify ambiguous road associations before expanding them.
 - Keep observed zero, missing capture, invalid decode, quality exclusion, and inference error distinct. Record duplicate rules, joins, and unmatched counts. Snapshot comparisons remain sensitive to sampling, lighting, framing, and detector accuracy.
+
+## Independent inference pilot
+
+- The official release hash matched the inherited file before Ultralytics loaded the model. CPU pilot settings were PyTorch `2.9.1+cpu`, Ultralytics `8.4.216`, confidence 0.15, IoU 0.45, 960 pixels, batch 4, and four CPU threads. Inference used the external NMS path.
+- Independently analyzed 40 frames from seven cameras (36 evenly sampled frames plus four low-light frames). All succeeded in 313.79 seconds. There were 387 boxes (318 car, 31 truck, 21 bus, 17 motorcycle) and six valid zeros.
+- The [visual anchors](pilot_visual_anchors.csv) identify nine clear targets across six reviewed frames. Eight had a box covering the anchor with the expected coarse class. A distant motorcycle at camera 206 had no covering box. This is a targeted spot-check without exhaustive human annotation. It does not estimate precision or mAP.
+- The paired count comparison matched 37 pilot images to the inherited manifest by camera, timestamp, and filename. There were 336 independent versus 314 legacy boxes, 30 identical image counts, and a mean absolute difference of 0.595 detections per image. The older output includes additional filtering rules.
+- A manually reviewed camera 150 frame named August 27 at 18:16:04 displays an embedded August 26 time on screen. Filename timestamps organize archive captures and can differ from embedded camera time. Temporal claims need this caveat. The full archive has not been checked for overlay-clock discrepancies.

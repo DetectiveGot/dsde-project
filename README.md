@@ -23,6 +23,8 @@ python -m streamlit run traffic_dashboard.py
 
 For independent metadata and image validation install `requirements-pipeline.txt`, then run `python -m src.cctv_ingest --workers 6`. The command reads the official files under `data/raw/` and writes the inventory under `data/interim/inventory/`.
 
+The [pipeline guide](docs/DATA_PIPELINE.md) covers the pinned model, provider collection, independent pilot, and resumable full-run command. The trusted checkpoint goes in `models/yolo26l.pt`. Keep weights, raw data, and generated artifacts outside Git.
+
 The prepared dashboard dataset is at `data/processed/traffic_analysis/camera_hour.csv.gz`. Running the dashboard only requires this prepared file. To rebuild it when the source exports are available, pass their location and optionally the raw archive directory.
 
 ```powershell

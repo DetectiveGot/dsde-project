@@ -1,6 +1,8 @@
 """Build and summarize Bangkok CCTV snapshot observations from saved results."""
 
 import argparse
+import hashlib
+import json
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -41,12 +43,15 @@ def image_keys(rows):
     return rows
 
 
-def detection_images(processed):
+def detection_images(processed, independent=False):
+    count_file = "image_counts.csv" if independent else "detection_image_counts_full_yolo26l_clean.csv"
+    box_file = "detections.csv" if independent else "detections_full_yolo26l_clean.csv"
     images = image_keys(read_csv(
-        processed / "detection_image_counts_full_yolo26l_clean.csv", IMAGE_KEY + ["n_vehicles_clean"]
+        processed / count_file, IMAGE_KEY + ["n_vehicles_clean"]
     ))
-    boxes = image_keys(read_csv(processed / "detections_full_yolo26l_clean.csv", BOX_KEY))
-    classified = image_keys(read_csv(processed / "detections_full_classified.csv", BOX_KEY + ["type_final"]))
+    boxes = image_keys(read_csv(processed / box_file, BOX_KEY))
+    classified = (boxes.head(0).assign(type_final=pd.Series(dtype="string")) if independent else
+                  image_keys(read_csv(processed / "detections_full_classified.csv", BOX_KEY + ["type_final"])))
     if images.empty or images.duplicated(IMAGE_KEY).any() or boxes.duplicated(BOX_KEY).any():
         raise ValueError("Expected a nonempty image manifest and unique image and detection keys.")
     if boxes[BOX_KEY].isna().any().any() or not boxes["class_name"].isin(YOLO_CLASSES).all():
@@ -153,8 +158,8 @@ def add_local_hours(rows):
     return rows.assign(date=rows["timestamp"].dt.strftime("%Y-%m-%d"), hour=rows["timestamp"].dt.hour)
 
 
-def build_camera_hours(processed, metadata_path, roads_path=None, images_dir=None):
-    images = detection_images(processed)
+def build_camera_hours(processed, metadata_path, roads_path=None, images_dir=None, independent=False):
+    images = detection_images(processed, independent=independent)
     cameras = camera_metadata(metadata_path, roads_path)
     rejected = archive_timestamps(read_csv(processed / "rejected_images.csv", ["camera_id", "path"]))
     processed_paths = pd.MultiIndex.from_arrays([images["camera_id"], images["path"].str.rsplit("/", n=1).str[-1]])
@@ -230,16 +235,45 @@ def matched_camera_hours(cells, dates):
     return observed[days.eq(len(dates))]
 
 
+def validate_run(run_dir):
+    run = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
+    if run.get("scope") not in {"pilot", "full"}:
+        raise ValueError("Inference scope is missing or invalid.")
+    for name in ("cameras_clean.csv", "image_counts.csv", "detections.csv", "rejected_images.csv", "image_results.csv"):
+        digest = hashlib.sha256()
+        with (run_dir / name).open("rb") as source:
+            for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                digest.update(chunk)
+        if digest.hexdigest() != run["outputs"].get(name):
+            raise ValueError(f"Inference run output changed since export: {name}")
+    return run
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source-dir", type=Path, default=DEFAULT_SOURCE,
-                        help="Directory containing the existing data/processed and processed exports.")
+    inputs = parser.add_mutually_exclusive_group()
+    inputs.add_argument("--source-dir", type=Path, help="Directory containing validated legacy exports.")
+    inputs.add_argument("--run-dir", type=Path, help="Directory exported by the independent inference command.")
     parser.add_argument("--images-dir", type=Path, help="Optional archive directory containing camera folders.")
     parser.add_argument("--roads", type=Path, help="Optional camera_id,road CSV of verified road assignments.")
-    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT, help="Output gzip-compressed CSV path.")
+    parser.add_argument("--output", type=Path, help="Output gzip-compressed CSV path.")
     args = parser.parse_args()
-    cells = build_camera_hours(args.source_dir / "data/processed", args.source_dir / "processed/cameras_clean.csv",
-                               args.roads, args.images_dir)
+    if args.run_dir is not None:
+        if args.output is None or args.output.resolve() == DEFAULT_OUTPUT.resolve():
+            parser.error("Independent runs require a separate explicit --output to preserve the baseline.")
+        run = validate_run(args.run_dir)
+        if run["scope"] == "pilot" and args.images_dir is not None:
+            parser.error("Pilot statistics cannot include full-archive denominators.")
+        cells = build_camera_hours(args.run_dir, args.run_dir / "cameras_clean.csv", args.roads,
+                                   args.images_dir, independent=True)
+        cells["dataset_version"] = f"independent_{run['scope']}"
+    else:
+        source = args.source_dir or DEFAULT_SOURCE
+        cells = build_camera_hours(source / "data/processed", source / "processed/cameras_clean.csv",
+                                   args.roads, args.images_dir)
+    args.output = args.output or DEFAULT_OUTPUT
+    if args.output.resolve().is_relative_to(ROOT / "data/raw"):
+        parser.error("Analysis output must be outside the official raw inputs.")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with NamedTemporaryFile(dir=args.output.parent, suffix=".tmp", delete=False) as output:
         temporary = Path(output.name)

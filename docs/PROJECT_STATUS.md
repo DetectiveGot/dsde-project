@@ -2,8 +2,8 @@
 
 | Requirement | Status | Evidence and next work |
 | --- | --- | --- |
-| Web collection | Partially Completed | Collected and verified 168 Open-Meteo hours and 19 Bank of Thailand calendar entries. A complete road response is pending. |
-| Data Engineering | Partially Completed | Official intake reconciled 61,319 images across 100 cameras. Every file decoded, with 9 low-light flags and no duplicate exclusions. Independent inference is pending. |
+| Web collection | Completed | Validated 17,737 OSM named ways, 168 Open-Meteo hourly records, and 19 Bank of Thailand calendar entries. Provenance is in `data/external/`. |
+| Data Engineering | Partially Completed | Official intake reconciled 61,319 captures across 100 cameras. The independent CPU pilot analyzed 40 images and produced 387 detections. Full independent inference and broad validation remain pending. |
 | Data Science | Completed | Normalized and matched-sample comparisons are implemented and reproduced on saved detections. Recalculate after data changes. |
 | BI Dashboard | Completed | Five tabs generated 17 charts and one map in the audit smoke test. Test browser rendering and accessibility. |
 | Insights | Partially Completed | Audited findings are documented in [analysis insights](ANALYSIS_INSIGHTS.md). Add reproducible results and the dashboard view. |

@@ -5,6 +5,7 @@
 - Established shared agent instructions, provenance, validation, architecture, and submission documentation.
 - Added official camera intake and a decode- and checksum-validated Bangkok-local image inventory.
 - Added reproducible OpenStreetMap, Open-Meteo, and Bank of Thailand collectors with raw-response provenance and schema checks.
+- Added checksum-pinned, resumable YOLO26l inference and a separate independent camera-hour build.
 
 ## Existing baseline
 

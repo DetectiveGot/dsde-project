@@ -1,0 +1,10 @@
+{
+  "family": "Ultralytics YOLO26l COCO detection",
+  "release": "v8.4.0",
+  "asset_url": "https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26l.pt",
+  "digest_source": "https://api.github.com/repos/ultralytics/assets/releases/tags/v8.4.0",
+  "sha256": "9fe3c544f2b19bebad7ea41e76d7ad3d88b7c2f10d11d24430c5311f6b32db26",
+  "size_bytes": 53211173,
+  "license": "AGPL-3.0",
+  "license_url": "https://www.ultralytics.com/license"
+}
