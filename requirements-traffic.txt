@@ -1,0 +1,5 @@
+pandas>=2.2,<4
+streamlit>=1.51,<2
+altair>=5.5,<7
+pydeck>=0.9,<1
+tzdata

@@ -1,0 +1,52 @@
+# Bangkok Vehicle Traffic Pattern Analysis
+
+The dashboard explores vehicles visible in CCTV snapshots across Bangkok. It provides a camera map, road rankings, a date-by-hour heatmap, day comparisons, exportable vehicle-type breakdowns, and sampling coverage. All timestamps use Bangkok local time (UTC+7).
+
+## Run locally
+
+From this main project folder, use a Python 3.10+ environment with pip.
+
+```powershell
+python -m pip install -r requirements-traffic.txt
+python -m streamlit run traffic_dashboard.py
+```
+
+The prepared dashboard dataset is at `data/processed/traffic_analysis/camera_hour.csv.gz`. To rebuild it from the existing exports and the raw archive beside the main folder, run this command before starting Streamlit.
+
+```powershell
+python src/traffic_analysis.py --images-dir ../cctv_images/cctv_images
+```
+
+You can run `python src/traffic_analysis.py` if you only have the CSV exports. This retains the processed-image counts and known rejection counts. Archive totals will be blank. `--images-dir` accepts the directory containing the camera-ID folders. The pipeline reads filenames for coverage and does not open the images. `--source-dir` points to an alternative export root with the same layout. It defaults to `other/BKK_CCTV`.
+
+## Existing inputs
+
+| Path relative to the source root | Use |
+| --- | --- |
+| `data/processed/detection_image_counts_full_yolo26l_clean.csv` | One row per processed image, including images with `n_vehicles_clean = 0`. |
+| `data/processed/detections_full_yolo26l_clean.csv` | Retained YOLO26L detections with camera ID, capture time, image path, detector class, confidence, and box coordinates. |
+| `data/processed/detections_full_classified.csv` | Saved detailed labels, matched to full-run boxes by their image and detection fields. |
+| `data/processed/rejected_images.csv` | Captures with explicit rejection records. |
+| `processed/cameras_clean.csv` | Camera names, description, and coordinates keyed by camera ID. |
+
+The pipeline uses the saved full run from `yolo26l.pt` and reuses the classifier output produced by the notebook and `labeling/vehicle_clf.joblib`. It requires neither model weights nor inference at runtime. The `final_yolo26l` export has fewer evaluated images, and the notebook's `cctv_density.csv` is a normalized, interpolated minute-of-day profile. The analysis uses the full-run image manifest and clean detections as its count sources.
+
+The metadata has no dedicated road column. The pipeline uses road names explicitly stated in the camera location text, keeps ambiguous locations under **Road unspecified**, and displays the original camera location in the dashboard. To provide verified road assignments, pass `--roads path/to/roads.csv` with columns `camera_id,road`. Overrides are recorded in the camera table.
+
+## Read the metrics
+
+- **Vehicles per image.** The default first computes a mean within each observed camera, date, and hour, then gives those camera-hours equal weight. **Equal image weight** divides selected detections by processed images directly. Both include observed images with zero detections and exclude unprocessed images. Choosing a vehicle type changes the numerator while keeping every processed image in the denominator.
+- **Vehicle-type shares.** The numerator is detections of that type. The denominator is all detections in the same scope, regardless of the selected types or average weighting. Shares are blank when the total is zero. The four YOLO classes cover the full dataset. The optional detailed view uses the notebook's confidence-filtered labels and marks the remaining groups with a `(YOLO)` suffix. Detailed proportions describe the labels available for those detections. The notebook applied crop-size and edge exclusions, so fine-label coverage varies with visibility and image composition.
+- **Day comparisons.** By default, the comparison uses only camera and clock-hour pairs with at least one processed image on every selected day. The day table includes the actual image count for each day. You can turn off matching to see each day's available observations.
+- **Coverage.** The coverage table reports processed images, observed camera-hours, known rejects, and archived image totals when provided. Captures that never reached the archive cannot be counted without a capture schedule. Empty hours remain blank in averages. The supplied archive covers August 25–31, 2026, with captures in the 06:00–21:59 hour bins. The 21:00 bin has relatively few images.
+- **Interpretation.** Snapshot detections measure vehicles visible in a camera view at capture time. The same vehicle can appear repeatedly. Camera framing, image quality, and detection errors affect comparisons. These counts cannot establish traffic flow, speed, or unique vehicles moving through a road segment.
+
+The included build contains 60,147 processed images from 100 cameras, including 2,943 zero-vehicle images and 560,062 retained detections. Of 61,319 archived images, 504 are known rejects and 668 have no matching image result or rejection record. The detailed export matches 10,915 detections, with 10,342 accepted labels. Fifty-eight cameras have explicit road names in their metadata.
+
+## Run the tests
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+The tests check source reconciliation, timestamp conversion, archive coverage, zero-vehicle images, missing hours, weighting and shares, road overrides, and matched-day comparisons.

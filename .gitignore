@@ -1,0 +1,75 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Virtual environment
+.venv/
+venv/
+env/
+
+# Environment variables and credentials
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# IDE and operating system
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+
+# Raw and generated datasets
+data/raw/
+data/processed/
+data/bronze/
+data/silver/
+data/gold/
+cctv_images/
+cctv_images.zip
+detections_full_yolo26l.csv
+detections_full_yolo26l_clean.csv
+images_index.csv
+detections_classified.csv
+
+# YOLO weights and generated results
+*.pt
+*.pth
+*.onnx
+*.engine
+runs/
+checkpoints/
+outputs/
+
+# NumPy embeddings
+*.npy
+*.npz
+
+# DuckDB and DuckLake
+*.duckdb
+*.duckdb.wal
+*.ducklake
+*.ducklake.wal
+*.parquet
+
+# Apache Spark
+spark-warehouse/
+metastore_db/
+derby.log
+
+# Logs and temporary files
+*.log
+*.tmp
+.cache/
+temp/
+tmp/
+
+# Keep directory placeholders
+!.gitkeep
