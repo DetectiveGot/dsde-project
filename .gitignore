@@ -28,6 +28,8 @@ Thumbs.db
 
 # Raw and generated datasets
 data/raw/
+data/interim/
+data/external/
 data/processed/
 data/bronze/
 data/silver/

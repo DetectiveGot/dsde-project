@@ -21,6 +21,8 @@ python -m pip install -r requirements-traffic.txt
 python -m streamlit run traffic_dashboard.py
 ```
 
+For independent metadata and image validation install `requirements-pipeline.txt`, then run `python -m src.cctv_ingest --workers 6`. The command reads the official files under `data/raw/` and writes the inventory under `data/interim/inventory/`.
+
 The prepared dashboard dataset is at `data/processed/traffic_analysis/camera_hour.csv.gz`. Running the dashboard only requires this prepared file. To rebuild it when the source exports are available, pass their location and optionally the raw archive directory.
 
 ```powershell

@@ -3,6 +3,7 @@
 | Dataset | Key | Fields and conventions |
 | --- | --- | --- |
 | Official camera CSV | `camera_id` string | `location`, `location_detail` and English equivalents; `latitude`, `longitude` WGS84 degrees; `image_count` declared image count. `ip_address` is unused by analysis. |
+| Independent manifest | `path` relative to the archive root | `camera_id`, Bangkok-local `timestamp`, decode/quality state, nullable pixel dimensions and 0–255 mean luminance, byte size, SHA-256, rejection reason, and canonical path for duplicates. |
 | Legacy image counts | `camera_id`, `timestamp`, `path` | `timestamp` ISO 8601 with offset. `n_vehicles` and `n_vehicles_clean` are nonnegative counts. Zero is a processed observation. |
 | Legacy boxes and labels | Image key plus `class_name`, `conf`, `x1`, `y1`, `x2`, `y2` | Confidence is a fraction; box coordinates are pixels. `type_final` is a nullable detailed label; missing or `Unknown` preserves the coarse class. |
 | Legacy rejects | `camera_id`, `path` | `reject_reason` is the logged decision. `tiny_file` is a size rule. |

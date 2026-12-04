@@ -2,7 +2,7 @@
 
 ```mermaid
 flowchart LR
-    Official[Official metadata and raw images] --> Intake[Planned intake and manifest]
+    Official[Official metadata and raw images] --> Intake[Official intake and manifest]
     Intake --> Infer[Planned independent YOLO run]
     Legacy[Validated legacy exports] --> Aggregate[Camera-hour aggregation]
     Infer --> Aggregate

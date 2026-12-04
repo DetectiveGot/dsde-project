@@ -3,7 +3,7 @@
 | Requirement | Status | Evidence and next work |
 | --- | --- | --- |
 | Web collection | Missing | No verified collectors in the audited baseline. Acquire and validate three independent sources. |
-| Data Engineering | Partially Completed | An in-memory build matched 16,800 saved camera-hour rows using five legacy inputs. Implement official intake, decode/manifest, and independent inference. |
+| Data Engineering | Partially Completed | Official intake reconciled 61,319 images across 100 cameras. Every file decoded, with 9 low-light flags and no duplicate exclusions. Independent inference is pending. |
 | Data Science | Completed | Normalized and matched-sample comparisons are implemented and reproduced on saved detections. Recalculate after data changes. |
 | BI Dashboard | Completed | Five tabs generated 17 charts and one map in the audit smoke test. Test browser rendering and accessibility. |
 | Insights | Partially Completed | Audited findings are documented in [analysis insights](ANALYSIS_INSIGHTS.md). Add reproducible results and the dashboard view. |

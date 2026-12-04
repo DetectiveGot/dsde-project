@@ -2,7 +2,7 @@
 
 | Stage | Input and output | Current command or gap |
 | --- | --- | --- |
-| Official intake | `data/raw/cctv_info.csv` and `data/raw/cctv_images/` → validated cameras and image manifest | Independent entry point pending. Existing archive validation checks filenames and saved keys. |
+| Official intake | `data/raw/cctv_info.csv` and `data/raw/cctv_images/` → `data/interim/inventory/{manifest.csv,cameras_clean.csv,archive_camera_counts.csv,inventory.json}` | `python -m src.cctv_ingest --workers 6`. Use `--camera` and `--per-camera` with a separate `--output-dir` for pilot scope. |
 | Detection and cleaning | Images and trusted model → analyzed image counts, box records, and explicit failures | Independent inference pending. The baseline uses saved clean boxes and detailed labels from the backup. |
 | External collection and integration | Verified provider responses → road candidates, weather, and context with provenance | Collectors and joins pending. |
 | Camera-hour analysis | Counts, boxes, labels, rejections and cleaned cameras → `data/processed/traffic_analysis/camera_hour.csv.gz` | `python src/traffic_analysis.py --source-dir path/to/validated-export --images-dir data/raw/cctv_images` |

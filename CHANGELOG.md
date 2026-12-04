@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Established shared agent instructions, provenance, validation, architecture, and submission documentation.
+- Added official camera intake and a decode- and checksum-validated Bangkok-local image inventory.
 
 ## Existing baseline
 
