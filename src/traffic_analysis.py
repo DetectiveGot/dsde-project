@@ -52,9 +52,13 @@ def detection_images(processed):
     if boxes[BOX_KEY].isna().any().any() or not boxes["class_name"].isin(YOLO_CLASSES).all():
         raise ValueError("Clean detections contain missing box coordinates or unsupported YOLO classes.")
 
-    boxes = boxes.merge(classified, on=BOX_KEY, how="outer", validate="one_to_one", indicator=True)
-    if boxes["_merge"].eq("right_only").any():
-        raise ValueError("Some classifier rows do not match the full clean detection export.")
+    if classified.empty:
+        # Header-only detector and classifier exports still describe valid zero-detection images.
+        boxes = boxes.assign(type_final=classified["type_final"].reindex(boxes.index), _merge="left_only")
+    else:
+        boxes = boxes.merge(classified, on=BOX_KEY, how="outer", validate="one_to_one", indicator=True)
+        if boxes["_merge"].eq("right_only").any():
+            raise ValueError("Some classifier rows do not match the full clean detection export.")
     boxes = boxes.merge(images[IMAGE_KEY], on=IMAGE_KEY, how="left", validate="many_to_one", indicator="_image")
     if boxes["_image"].ne("both").any():
         raise ValueError("Some detections have no matching processed image row.")

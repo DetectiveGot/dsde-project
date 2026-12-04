@@ -1,6 +1,14 @@
 # Bangkok Vehicle Traffic Pattern Analysis
 
-The dashboard explores vehicles visible in CCTV snapshots across Bangkok. It provides a camera map, road rankings, a date-by-hour heatmap, day comparisons, exportable vehicle-type breakdowns, and sampling coverage. All timestamps use Bangkok local time (UTC+7).
+The dashboard explores vehicle detections in CCTV snapshots across Bangkok. All timestamps use Bangkok local time (UTC+7). Filter dates, hours, weekdays, roads, cameras, and vehicle labels from the sidebar. Filters apply across the dashboard.
+
+| Dashboard section | What it shows |
+| --- | --- |
+| Overview | Vehicle detections, cameras with observations, analyzed images, average detections per image, and overall composition. |
+| Spatial Analysis | Camera locations, proportional symbols, and road and camera rankings on a common rate scale. |
+| Temporal Analysis | Chronological hourly and daily lines, peak observation periods, date and road heatmaps on a shared color scale, and matched-day profiles on a shared vertical scale. |
+| Road and Vehicle Analysis | 100% composition bars, the most observed labels on each road, distributions of camera-hour averages, and downloadable breakdowns. |
+| Coverage | Analyzed images, zero-detection images, observed camera-hours, and archive coverage. |
 
 ## Run locally
 
@@ -11,10 +19,10 @@ python -m pip install -r requirements-traffic.txt
 python -m streamlit run traffic_dashboard.py
 ```
 
-The prepared dashboard dataset is at `data/processed/traffic_analysis/camera_hour.csv.gz`. To rebuild it from the existing exports and the raw archive beside the main folder, run this command before starting Streamlit.
+The prepared dashboard dataset is at `data/processed/traffic_analysis/camera_hour.csv.gz`. Running the dashboard only requires this prepared file. To rebuild it when the source exports are available, pass their location and optionally the raw archive directory.
 
 ```powershell
-python src/traffic_analysis.py --images-dir ../cctv_images/cctv_images
+python src/traffic_analysis.py --source-dir path/to/BKK_CCTV --images-dir ../cctv_images/cctv_images
 ```
 
 You can run `python src/traffic_analysis.py` if you only have the CSV exports. This retains the processed-image counts and known rejection counts. Archive totals will be blank. `--images-dir` accepts the directory containing the camera-ID folders. The pipeline reads filenames for coverage and does not open the images. `--source-dir` points to an alternative export root with the same layout. It defaults to `other/BKK_CCTV`.
@@ -35,13 +43,15 @@ The metadata has no dedicated road column. The pipeline uses road names explicit
 
 ## Read the metrics
 
-- **Vehicles per image.** The default first computes a mean within each observed camera, date, and hour, then gives those camera-hours equal weight. **Equal image weight** divides selected detections by processed images directly. Both include observed images with zero detections and exclude unprocessed images. Choosing a vehicle type changes the numerator while keeping every processed image in the denominator.
+- **Detections per image.** The default first computes a mean within each observed camera, date, and hour, then gives those camera-hours equal weight. **Equal image weight** divides selected detections by analyzed images directly. Both include observed images with zero detections and exclude unprocessed images. Choosing a vehicle type changes the numerator while keeping every analyzed image in the denominator.
 - **Vehicle-type shares.** The numerator is detections of that type. The denominator is all detections in the same scope, regardless of the selected types or average weighting. Shares are blank when the total is zero. The four YOLO classes cover the full dataset. The optional detailed view uses the notebook's confidence-filtered labels and marks the remaining groups with a `(YOLO)` suffix. Detailed proportions describe the labels available for those detections. The notebook applied crop-size and edge exclusions, so fine-label coverage varies with visibility and image composition.
+- **Colors and composition.** Vehicle labels retain their family colors across filters. Car, motorcycle, truck, bus, van, and other use distinct hues. Detailed buckets such as taxi and sedan share the car color. Tuk-tuk uses other. Road composition groups labels by family and uses a light-gray segment for detections outside the active vehicle filter, so each bar still represents all detections on that road. The two heatmaps use the same sequential scale. Gray indicates unavailable cells, while observed zero uses the lightest blue.
+- **Map and distributions.** Camera symbol area is proportional to detections per image. Its scale is fixed to the largest observed camera-hour rate in the dataset. An outlined circle indicates an observed zero and a gray dot indicates missing observations. Road box plots show the distribution of observed camera-hour averages with equal weight per camera-hour. The whiskers show the observed minimum and maximum.
 - **Day comparisons.** By default, the comparison uses only camera and clock-hour pairs with at least one processed image on every selected day. The day table includes the actual image count for each day. You can turn off matching to see each day's available observations.
 - **Coverage.** The coverage table reports processed images, observed camera-hours, known rejects, and archived image totals when provided. Captures that never reached the archive cannot be counted without a capture schedule. Empty hours remain blank in averages. The supplied archive covers August 25–31, 2026, with captures in the 06:00–21:59 hour bins. The 21:00 bin has relatively few images.
 - **Interpretation.** Snapshot detections measure vehicles visible in a camera view at capture time. The same vehicle can appear repeatedly. Camera framing, image quality, and detection errors affect comparisons. These counts cannot establish traffic flow, speed, or unique vehicles moving through a road segment.
 
-The included build contains 60,147 processed images from 100 cameras, including 2,943 zero-vehicle images and 560,062 retained detections. Of 61,319 archived images, 504 are known rejects and 668 have no matching image result or rejection record. The detailed export matches 10,915 detections, with 10,342 accepted labels. Fifty-eight cameras have explicit road names in their metadata.
+The included build contains 60,147 processed images from 100 cameras, including 2,943 zero-vehicle images and 560,062 retained detections. Of 61,319 archived images, 504 are known rejects and 668 have no matching image result or rejection record. The detailed export matches 10,915 detections, with 10,342 accepted labels. Fifty-eight cameras have explicit road names in their metadata. Cameras without a named road remain in the overall analysis and map. The seven sampled dates support day comparisons and give one occurrence of each weekday. A recurring weekly pattern would require repeated weeks.
 
 ## Run the tests
 
@@ -49,4 +59,4 @@ The included build contains 60,147 processed images from 100 cameras, including 
 python -m unittest discover -s tests -v
 ```
 
-The tests check source reconciliation, timestamp conversion, archive coverage, zero-vehicle images, missing hours, weighting and shares, road overrides, and matched-day comparisons.
+The tests check source reconciliation, timestamp conversion, archive coverage, zero-vehicle images, missing hours, weighting, road overrides, and matched-day comparisons. Visualization tests check color stability, road composition denominators, filter intersections, gaps in time series, and proportional map symbols.
