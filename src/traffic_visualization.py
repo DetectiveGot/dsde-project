@@ -21,6 +21,7 @@ MISSING = "#DADFE5"
 SEQUENTIAL = ["#EDF7FC", "#A5CCE3", "#4389B5", "#155B85", "#073A5A"]
 RATE = "Detections per image"
 HOUR = "Hour (Bangkok)"
+MAP_MAX_RADIUS = 13
 RATE_TOOLTIP = alt.Tooltip("vehicles_per_image:Q", title=RATE, format=".2f")
 IMAGES_TOOLTIP = alt.Tooltip("images:Q", title="Images analyzed", format=",d")
 DETECTIONS_TOOLTIP = alt.Tooltip("detections:Q", title="Vehicle detections", format=",d")
@@ -198,7 +199,7 @@ def camera_map(mappable, scale_max, color):
     """Encode positive averages by symbol area on a stable, dataset-wide scale."""
     data = mappable.copy()
     rate = data["vehicles_per_image"]
-    data["marker_radius"] = 13 * rate.div(scale_max).pow(0.5)
+    data["marker_radius"] = MAP_MAX_RADIUS * rate.div(scale_max).pow(0.5)
     data["mean_label"] = rate.map(lambda value: format_metric(value, ".2f"))
     data["detection_label"] = data["detections"].where(data["images"].gt(0)).map(format_metric)
     data["image_label"] = data["images"].map(format_metric)

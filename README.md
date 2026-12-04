@@ -11,6 +11,9 @@ Shared instructions are in [AGENTS.md](AGENTS.md). See the [project status](docs
 | Temporal Analysis | Chronological hourly and daily lines, peak observation periods, date and road heatmaps on a shared color scale, and matched-day profiles on a shared vertical scale. |
 | Road and Vehicle Analysis | 100% composition bars, the most observed labels on each road, distributions of camera-hour averages, and downloadable breakdowns. |
 | Coverage | Analyzed images, zero-detection images, observed camera-hours, and archive coverage. |
+| Insights | Filtered composition and matched time, weekend, and wet/dry comparisons with sample sizes and limitations. |
+
+The **Dataset** selector keeps the inherited baseline, enriched baseline, and independent pilot separate. It lists only artifacts available in the checkout. The default remains the inherited baseline when present.
 
 ## Run locally
 

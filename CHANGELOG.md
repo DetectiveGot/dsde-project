@@ -7,6 +7,7 @@
 - Added reproducible OpenStreetMap, Open-Meteo, and Bank of Thailand collectors with raw-response provenance and schema checks.
 - Added checksum-pinned, resumable YOLO26l inference and a separate independent camera-hour build.
 - Joined verified weather and calendar data, corroborated road classifications with OSM geometry, and added matched descriptive result generation.
+- Added explicit baseline and pilot selection, filter-aware Insights, a proportional-symbol size legend, and a dashboard smoke test.
 
 ## Existing baseline
 

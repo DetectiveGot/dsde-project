@@ -13,4 +13,4 @@ flowchart LR
     Dashboard --> Findings[Findings and coverage]
 ```
 
-`src/traffic_analysis.py` validates detection exports and produces camera-hour data. `src/traffic_visualization.py` builds chart specifications and applies filters. `traffic_dashboard.py` reads the prepared artifact and calls the chart and statistics functions. `tests/` covers analytical and visualization invariants. The existing stack uses Pandas, Streamlit, Altair, PyDeck, and tzdata. See [pipeline](DATA_PIPELINE.md) and [dictionary](DATA_DICTIONARY.md).
+`src/traffic_analysis.py` validates detection exports and produces camera-hour data. `src/enrich_traffic.py` verifies snapshots and joins the retained keys. `src/traffic_insights.py` computes matched comparisons from one dataset scope. `src/traffic_visualization.py` builds chart specifications and applies filters. `traffic_dashboard.py` uses an explicit dataset selector and the shared chart and analysis functions. `tests/` covers processing, analytical, and visualization invariants. See [pipeline](DATA_PIPELINE.md) and [dictionary](DATA_DICTIONARY.md).

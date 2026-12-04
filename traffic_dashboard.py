@@ -11,8 +11,9 @@ from src.traffic_analysis import (
     DEFAULT_OUTPUT, DETAIL_PREFIX, EQUAL_HOURS, EQUAL_IMAGES, UNKNOWN_ROAD, YOLO_COLUMNS,
     matched_camera_hours, summarize, type_mix,
 )
+from src.traffic_insights import findings
 from src.traffic_visualization import (
-    HOUR, HOURS_TOOLTIP, IMAGES_TOOLTIP, OUTSIDE_SELECTION, RATE, SEQUENTIAL,
+    HOUR, HOURS_TOOLTIP, IMAGES_TOOLTIP, MAP_MAX_RADIUS, OUTSIDE_SELECTION, RATE, SEQUENTIAL,
     camera_map, chart_style, composition_chart, filter_cells, format_metric, hour_heatmap,
     rate_bars, rate_ceiling, road_box_plot, road_composition, selection_color, time_line, vehicle_bars,
 )
@@ -35,7 +36,8 @@ LOCATION_FIELDS = ["camera_id", "camera_name", "road", "road_source", "latitude"
 
 @st.cache_data(show_spinner=False)
 def load_cells(path, modified_ns):
-    data = pd.read_csv(path, dtype={"camera_id": "string", "date": "string", "location_detail_en": "string"})
+    data = pd.read_csv(path, dtype={col: "string" for col in
+                                   ("camera_id", "date", "location_detail_en", "road_class", "osm_road_name")})
     data["weekday"] = pd.to_datetime(data["date"]).dt.day_of_week
     return data
 
@@ -84,6 +86,13 @@ def spatial(cameras, roads, color, map_scale):
         st.info("No coordinates are available for the selected cameras.")
     else:
         st.pydeck_chart(camera_map(points, map_scale, color), height=455)
+        symbols = []
+        for proportion in (0.1, 0.4, 1):
+            diameter = 2 * MAP_MAX_RADIUS * proportion ** 0.5
+            symbols.append(f'<span style="display:inline-block;border-radius:50%;width:{diameter:.1f}px;'
+                           f'height:{diameter:.1f}px;background:{color};opacity:.8;vertical-align:middle"></span> '
+                           f'{map_scale * proportion:.1f}')
+        st.markdown("**Detections per image** &nbsp; " + " &emsp; ".join(symbols), unsafe_allow_html=True)
         st.caption("Circle area is proportional to detections per image on a fixed scale. "
                    "Hollow circle = observed zero. Gray dot = no analyzed images.")
     if len(points) < len(cameras):
@@ -268,19 +277,104 @@ def coverage(cells):
     st.caption("Selected camera-hours include all cameras, dates, and hours in the filters. Known rejects come from the rejection log.")
     if has_archive:
         st.caption("Archive coverage shows recorded images without results. Missing captures outside the archive require a capture schedule.")
+    elif "dataset_version" in cells and cells["dataset_version"].eq("independent_pilot").all():
+        st.caption("Full-archive denominators are omitted for this pilot sample.")
     else:
         st.info("Archive totals are unavailable. Rebuild with the raw image directory to include them.")
+
+
+def insight_rows(records, title="Period"):
+    rows = pd.DataFrame(records).rename(columns={
+        "period": title, "images": "Analyzed images", "detections": "Detections", "camera_hours": "Camera-hours",
+        "detections_per_image": RATE, "distinct_grid_hours": "Weather grid hours", "cameras": "Cameras",
+    })
+    st.dataframe(rows, column_config={RATE: st.column_config.NumberColumn(RATE, format="%.2f")},
+                 hide_index=True, width="stretch")
+
+
+def insights(cells, types):
+    st.subheader("Findings for the selected scope")
+    if not cells["images"].gt(0).any():
+        st.info("Findings require analyzed images in the selected scope.")
+        return
+    selected = [column for column in types if column in YOLO_COLUMNS]
+    if not selected:
+        st.caption("This view uses the four coarse YOLO classes while detailed labels are selected elsewhere.")
+    evidence = findings(cells, selected or YOLO_COLUMNS)
+    st.caption("The comparisons use matched samples and equal camera-hour rates. Image counts are shown alongside rates.")
+
+    composition = evidence["composition"]
+    st.markdown("**Which vehicle types are most visible?**")
+    if composition["all_detections"]:
+        top, point = max(composition["classes"].items(), key=lambda pair: pair[1]["detections"])
+        st.write(f"{top} led the selected classes with {format_metric(point['detections'])} detections, "
+                 f"or {point['share']:.1%} of all detections across {format_metric(composition['images'])} analyzed images. "
+                 "Use the mix to choose which categories to review. Camera framing and detection errors affect the shares.")
+    else:
+        st.info("The selected analyzed images have zero detections, so composition is unavailable.")
+
+    st.markdown("**How do morning and evening windows compare?**")
+    morning = evidence["morning_evening"]
+    if morning:
+        insight_rows(morning["periods"])
+        st.caption(f"{format_metric(morning['matched_camera_dates'])} camera-date pairs have all six hours. "
+                   "Use these windows for comparable spot-checks. Incomplete pairs are excluded.")
+    else:
+        st.info("A comparison requires the three morning and three evening hours at the same camera on the same date.")
+
+    st.markdown("**How does the weekday sample compare with the weekend?**")
+    weekday = evidence["weekday_weekend"]
+    if weekday:
+        insight_rows(weekday["periods"])
+        st.caption(f"{format_metric(weekday['camera_clock_hour_pairs_per_day'])} camera and clock-hour pairs recur on all "
+                   f"{weekday['weekday_dates'] + weekday['weekend_dates']} selected dates. Use this to compare the sampled "
+                   "days. Recurring weekly patterns require more weeks.")
+    else:
+        st.info("Weekday and weekend dates need a common set of observed camera-hours.")
+
+    rain = evidence["rain_comparison"]
+    if rain:
+        st.markdown("**How do detections compare in wet and dry grid hours?**")
+        insight_rows(rain["periods"])
+        st.caption(f"Wet is at least {rain['rain_threshold_mm']} mm in the shared ERA5 grid. "
+                   f"{format_metric(rain['matched_camera_clock_hours'])} camera and clock-hour pairs have both conditions. "
+                   "Use the comparison to choose images for visibility checks. Images share grid exposures and the result cannot establish a rain effect.")
+    if evidence["verified_road_classes"]:
+        st.markdown("**How do views on corroborated road classes compare?**")
+        insight_rows(evidence["verified_road_classes"], "OSM road class")
+        st.caption("This comparison includes cameras with matching official name and nearby OSM geometry. "
+                   "Camera placement and field of view vary between classes.")
+    if "financial_holiday" in cells:
+        holiday_dates = cells.loc[cells["financial_holiday"].eq(True), "date"].nunique()
+        covered = cells.loc[cells["financial_holiday"].notna(), "date"].nunique()
+        st.caption(f"The Bank of Thailand circular covers {covered} selected dates, with {holiday_dates} financial holidays. "
+                   "Holiday context alone cannot establish a difference in detections.")
+    if "precipitation" in cells:
+        st.caption("Sources: Open-Meteo ERA5; Bank of Thailand Circular 31/2568; © OpenStreetMap contributors, ODbL.")
 
 
 def main():
     st.set_page_config(page_title="Bangkok CCTV Traffic Analysis", layout="wide")
     st.title("Bangkok CCTV Traffic Analysis")
     st.caption("Vehicle detections in sampled images · Bangkok local time (UTC+7)")
-    if not DEFAULT_OUTPUT.is_file():
-        st.error("Build the dataset first with python src/traffic_analysis.py. See README.md for the source options.")
+    pilot_dir = DEFAULT_OUTPUT.parents[2] / "interim/pilot"
+    datasets = {
+        "Baseline · inherited detections": DEFAULT_OUTPUT,
+        "Enriched baseline · inherited detections": DEFAULT_OUTPUT.with_name("camera_hour_external.csv.gz"),
+        "Independent pilot": pilot_dir / "camera_hour.csv.gz",
+        "Enriched independent pilot": pilot_dir / "camera_hour_external.csv.gz",
+    }
+    available = {label: path for label, path in datasets.items() if path.is_file()}
+    if not available:
+        st.error("Build or obtain a camera-hour dataset. See README.md for the source options.")
         st.stop()
+    with st.sidebar:
+        dataset = st.selectbox("Dataset", list(available))
+    path = available[dataset]
+    if "pilot" in dataset.lower():
+        st.info("Independent pilot sample. Its coverage and counts describe the selected pilot captures only.")
 
-    data = load_cells(DEFAULT_OUTPUT, DEFAULT_OUTPUT.stat().st_mtime_ns)
+    data = load_cells(path, path.stat().st_mtime_ns)
     cameras = data[LOCATION_FIELDS].drop_duplicates("camera_id")
     first, last = date.fromisoformat(data["date"].min()), date.fromisoformat(data["date"].max())
     active_hours = data.loc[data["images"].gt(0) | data["raw_images"].fillna(0).gt(0), "hour"]
@@ -328,8 +422,8 @@ def main():
     roads = roads.sort_values(["vehicles_per_image", "road"], ascending=[False, True])
     map_scale = rate_ceiling(data["vehicles"].div(data["images"].where(data["images"].gt(0))))
 
-    summary_tab, spatial_tab, time_tab, road_tab, coverage_tab = st.tabs(
-        ["Overview", "Spatial Analysis", "Temporal Analysis", "Road and Vehicle Analysis", "Coverage"]
+    summary_tab, spatial_tab, time_tab, road_tab, coverage_tab, insights_tab = st.tabs(
+        ["Overview", "Spatial Analysis", "Temporal Analysis", "Road and Vehicle Analysis", "Coverage", "Insights"]
     )
     with summary_tab:
         overview(cells, types, weighting)
@@ -341,6 +435,8 @@ def main():
         road_analysis(cells, roads, types, weighting)
     with coverage_tab:
         coverage(cells)
+    with insights_tab:
+        insights(cells, types)
 
 
 if __name__ == "__main__":
