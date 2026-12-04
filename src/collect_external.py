@@ -20,7 +20,7 @@ from src.cctv_ingest import BANGKOK, INVENTORY_DIR, ROOT, write_atomic, write_cs
 
 
 EXTERNAL_DIR = ROOT / "data/external"
-OVERPASS = "https://overpass.kumi.systems/api/interpreter"
+OVERPASS = "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
 WEATHER = "https://archive-api.open-meteo.com/v1/archive"
 CALENDAR = "https://www.bot.or.th/content/dam/bot/fipcs/documents/FPG/2568/EngPDF/25680162.pdf"
 ROAD_CLASSES = "motorway|trunk|primary|secondary|tertiary|residential|unclassified|living_street"

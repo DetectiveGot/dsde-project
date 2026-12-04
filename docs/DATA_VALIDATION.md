@@ -16,4 +16,9 @@
 - Independently analyzed 40 frames from seven cameras (36 evenly sampled frames plus four low-light frames). All succeeded in 313.79 seconds. There were 387 boxes (318 car, 31 truck, 21 bus, 17 motorcycle) and six valid zeros.
 - The [visual anchors](pilot_visual_anchors.csv) identify nine clear targets across six reviewed frames. Eight had a box covering the anchor with the expected coarse class. A distant motorcycle at camera 206 had no covering box. This is a targeted spot-check without exhaustive human annotation. It does not estimate precision or mAP.
 - The paired count comparison matched 37 pilot images to the inherited manifest by camera, timestamp, and filename. There were 336 independent versus 314 legacy boxes, 30 identical image counts, and a mean absolute difference of 0.595 detections per image. The older output includes additional filtering rules.
+- Running the same pilot command again returned the same output checksums in 0.07 seconds of processing, without another inference pass.
 - A manually reviewed camera 150 frame named August 27 at 18:16:04 displays an embedded August 26 time on screen. Filename timestamps organize archive captures and can differ from embedded camera time. Temporal claims need this caveat. The full archive has not been checked for overlay-clock discrepancies.
+
+## External joins
+
+The enriched baseline retains all 16,800 unique camera-hour rows and original counts. Weather and the financial-institution calendar match all 10,578 observed cells. OSM corroborates 46 camera labels and covers 4,909 observed cells. Twelve metadata labels lack corroboration and 42 cameras still require road review. A nearest geometry is shown as a review candidate only. The enriched independent pilot has 40 weather and calendar matches and 12 corroborated road cells.

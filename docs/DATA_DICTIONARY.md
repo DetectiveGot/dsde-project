@@ -11,5 +11,7 @@
 | Camera-hour dataset | `camera_id`, `date`, `hour` | Bangkok date (`2026-08-25`) and hour (`6` = 06:00–06:59). Counts include `images`, `vehicles`, `zero_vehicle_images`, `yolo:*`, `detail:*`, `classifier_rows`, `accepted_labels`, `rejected_images`, and nullable `raw_images`. The remaining columns describe camera and road metadata. |
 | Open-Meteo hourly | `date`, `hour` in Asia/Bangkok | `temperature_2m` °C, `precipitation` mm, `cloud_cover` percent, source timestamp string. Null readings remain unavailable. |
 | Financial holiday coverage | `date` ISO date string | `financial_holiday` Boolean for dates covered by the Bank of Thailand circular. The separate holiday table has `entry`, `date`, and `name`. |
+| Road crosswalk | `camera_id` string | `official_road_label`, `road_match_status`, `road_confidence`, nullable OSM way, name, geometry distance (meters), and `road_class`; nearest candidate is for review. `name_and_geometry` requires an explicit matching label within 90 m. |
+| Enriched camera-hour data | `camera_id`, `date`, `hour` | All original metrics plus one `dataset_version`, provider readings and road status. Unmatched weather/calendar values and uncorroborated road classes are null. |
 
 Example convention: a cell with `images=1`, `vehicles=0` has a rate of zero. `images=0`, `vehicles=0` has an unavailable rate. `Road unspecified` is an unverified road name. Vehicle-family shares use all detections in the selected scope; a zero denominator yields a blank share.

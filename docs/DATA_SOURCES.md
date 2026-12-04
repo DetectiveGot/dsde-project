@@ -14,3 +14,13 @@
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) via Overpass | The [VK Maps public instance](https://maps.mail.ru/osm/tools/overpass/api/interpreter) returned the named-road query bounded by official camera coordinates with 0.002° padding. Reproduce by passing this URL to `--overpass-url`. | 17,737 unique ways with valid geometries. Base timestamp `2026-12-04T15:57:50Z`. This is a current map snapshot, not August imagery. ODbL and OpenStreetMap contributor attribution apply. |
 
 For independent sources record the provider, URL, script, parameters, retrieval time, time zone, units, row counts, license/attribution, saved raw response, and join coverage.
+
+## Verified acquisition receipts
+
+| Provider | Retrieval UTC on December 4, 2026 | Raw artifact SHA-256 |
+| --- | --- | --- |
+| OpenStreetMap | 16:01:31 | `b415f58f267ab3d19be6dae4f23d9139717e54e1e4ebace36589c4eea2af6a25` |
+| Open-Meteo | 15:55:51 | `24a937b193b18eb99805a9650f3002e0dace1fb931ea3dd0ce9b4ca0d4f8d39d` |
+| Bank of Thailand | 15:55:50 | `8f117e59bba96aa36267a4f481d751c671714620c997b65597257b37bbf3b08f` |
+
+Each provider's `provenance.json` stores the exact timestamp, URL, request parameters, license status and result size. Share local generated artifacts outside Git as allowed by each provider. The Kumi instance returned an upstream database error, so the project uses the tested VK Maps Overpass endpoint. Recollection can produce a later OSM snapshot and a different digest.

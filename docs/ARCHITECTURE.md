@@ -3,10 +3,10 @@
 ```mermaid
 flowchart LR
     Official[Official metadata and raw images] --> Intake[Official intake and manifest]
-    Intake --> Infer[Planned independent YOLO run]
+    Intake --> Infer[Independent YOLO run]
     Legacy[Validated legacy exports] --> Aggregate[Camera-hour aggregation]
     Infer --> Aggregate
-    Providers[Independent web providers] --> External[External collectors and planned joins]
+    Providers[Independent web providers] --> External[Verified provider joins]
     Aggregate --> External
     Aggregate --> Dashboard[Streamlit dashboard]
     External --> Dashboard
