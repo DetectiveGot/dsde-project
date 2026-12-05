@@ -1,6 +1,6 @@
 # Data validation
 
-- The independent full inventory decoded all 61,319 archive files, reconciled all 100 metadata counts, and found no rejected or duplicate captures under its rules. Nine images below grayscale mean luminance 35 were flagged and retained. Exact repeats are checked within a camera. This does not detect all perceptually frozen or blurred images.
+- The first independent inventory decoded all 61,319 files and reconciled all 100 metadata counts. The reviewed inventory added decoded-pixel checks and identified 988 repeated captures across the 100 cameras. It retained 60,331 files, including nine below grayscale mean luminance 35. Exact equality does not detect near-identical re-encodes, slowly updating cameras, or blurred images.
 
 - Raw image filenames, camera IDs, and sizes matched the available archive index. The audit decoded 100 processed images, 30 logged rejects, and 30 other unprocessed images as a spot-check. Every sampled image decoded. This does not establish the quality of all images.
 - The baseline reconciles 61,319 filenames with 60,147 analyzed images, 504 `tiny_file` rejects, and 668 unclassified omissions. It retains 2,943 analyzed images that have zero clean boxes. The saved and in-memory builds matched all 16,800 camera-hour rows.
@@ -18,6 +18,18 @@
 - The paired count comparison matched 37 pilot images to the inherited manifest by camera, timestamp, and filename. There were 336 independent versus 314 legacy boxes, 30 identical image counts, and a mean absolute difference of 0.595 detections per image. The older output includes additional filtering rules.
 - Running the same pilot command again returned the same output checksums in 0.07 seconds of processing, without another inference pass.
 - A manually reviewed camera 150 frame named August 27 at 18:16:04 displays an embedded August 26 time on screen. Filename timestamps organize archive captures and can differ from embedded camera time. Temporal claims need this caveat. The full archive has not been checked for overlay-clock discrepancies.
+
+## GPU benchmark and quality review
+
+- The RTX 4060 Laptop GPU had 8,188 MiB of VRAM and driver 616.56. PyTorch `2.9.1+cu128` and Ultralytics `8.4.216` ran the pinned YOLO26l model with the pilot's 960-pixel size and thresholds. GPU FP32 with batch 8 processed the same 40 frames in 25.49 seconds and returned 388 boxes. GPU FP16 with batch 8 took 5.54 seconds and returned 387 boxes. Each found six zero-detection images and matched eight of nine visual anchors. FP16 matched the CPU pilot's class totals and paired count comparison.
+- A separate FP16 sample of 300 evenly spaced frames across all 100 cameras took 13.83 seconds and produced 2,093 boxes plus 41 zero-detection images. All completed successfully. At 21.7 images/s, 61,319 nominal captures would take about 47 minutes at this benchmark rate. The measured interval includes in-process model setup, I/O, checkpointing and export. The small FP32 trial had a longer CUDA startup interval, so the two pilot timings include different startup costs.
+- A second visual spot-check reviewed 11 images from 11 cameras, selected across daytime, evening, dense scenes, and zero results during the full run. Camera 1039's August 28 09:45 image included a box truck labeled car. At camera 1028 on August 29 at 20:15 the detector returned zero despite approaching headlights. The two early-morning zero examples at cameras 1060 and 1063 showed substantially clearer, sparsely occupied views. Glare, occlusion, and class confusion remain present. A zero records the model result. This targeted check provides examples without measuring archive-wide precision or recall.
+
+## Reviewed timestamps and road assignments
+
+- In camera 150, 100 decoded-identical files span filename times August 26 at 19:41:04 through August 28 at 06:11:03. The pixels show August 26 at 19:41:12. The first capture is retained and the 99 later copies are excluded. A separate camera 150 group contained 26 identical files late on August 31. The reviewed inventory records each exclusion and links to the retained path.
+- Spot checks also saw unfrozen sub-minute and multi-minute offsets. Camera 1070's August 26 filename time 16:51:09 has overlay 16:51:08. Camera 112's August 27 filename time 20:35:39 has overlay 20:36:35. Camera 1076's August 30 filename time 16:11:12 has overlay 16:16:47. The analysis retains filename timestamps as the consistent archive reference. Repeated-pixel exclusion fixes known stale repeats. Remaining clock offsets may affect hour assignments near boundaries.
+- The review compared all 54 previously uncorroborated cameras against Thai and English camera locations, view descriptions where informative, and nearby named OSM geometry. [Reviewed roads](reviewed_roads.csv) records 18 supported assignments and their evidence. Camera 1039 has conflicting location evidence and retains its uncorroborated label. Camera 1103's plausible Ratchadaphisek segment is 78.84 m away while its closest named road is Ratchaphruek. Camera 1188's location naming conflicts and the named Phutthamonthon Sai 2 segment was absent within the search radius. These cases remain outside corroborated road-class findings.
 
 ## External joins
 

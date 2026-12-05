@@ -9,6 +9,7 @@ import math
 import os
 from pathlib import Path, PurePosixPath
 import sqlite3
+import sys
 from time import perf_counter
 
 import pandas as pd
@@ -124,7 +125,7 @@ def detect_batch(model, db, batch, settings):
         results = model.predict(images, conf=settings["conf"], iou=settings["iou"], imgsz=settings["imgsz"],
                                 max_det=settings["max_det"], device=settings["device"], nms=True,
                                 agnostic_nms=settings["agnostic_nms"], classes=model_classes, verbose=False,
-                                save=False)
+                                quantize=16 if settings.get("half") else None, save=False)
         if len(results) != len(batch):
             raise RuntimeError("Model did not return an output for every supplied image.")
         cleaned = [clean_boxes(result.boxes.data.cpu().tolist(), result.names, image.width, image.height,
@@ -190,6 +191,10 @@ def run_inference(args):
     ultra_settings.update({"sync": False})
     detector_settings = {key: getattr(args, key) for key in ("conf", "iou", "imgsz", "batch", "device", "threads",
                                                               "max_det", "agnostic_nms")}
+    if args.half:
+        if not args.device.isdecimal() or not torch.cuda.is_available() or int(args.device) >= torch.cuda.device_count():
+            raise ValueError("Half-precision inference requires a valid CUDA device index.")
+        detector_settings["half"] = True
     configuration = {"schema_version": 1, "scope": "pilot" if scoped else inventory["scope"],
                      "manifest_sha256": manifest_digest, "checkpoint": card,
                      "selected_paths_sha256": hashlib.sha256("\n".join(selected["path"]).encode()).hexdigest(),
@@ -202,23 +207,34 @@ def run_inference(args):
                 if status != "inference_error" or not args.retry_errors}
         model = None
         batch = []
+        if args.full:
+            print(f"Checkpoint has {len(done):,}/{len(selected):,} completed captures.", file=sys.stderr, flush=True)
+        next_report = len(done) + 500
+        completed = len(done)
         for row in selected.itertuples(index=False):
             if row.path in done:
                 continue
             if row.quality_status == "rejected":
                 write_result(db, row, "rejected", row.reject_reason)
+                completed += 1
                 continue
             try:
                 image = load_capture(args.images_dir, row)
             except (OSError, ValueError) as error:
                 write_result(db, row, "inference_error", "capture_" + type(error).__name__)
+                completed += 1
                 continue
             if model is None:
                 model = YOLO(str(args.weights.resolve()))
             batch.append((row, image))
             if len(batch) == args.batch:
                 detect_batch(model, db, batch, detector_settings)
+                completed += len(batch)
                 batch.clear()
+                if args.full and completed >= next_report:
+                    print(f"Checkpointed {completed:,}/{len(selected):,} captures in {perf_counter() - start:.1f}s this invocation.",
+                          file=sys.stderr, flush=True)
+                    next_report += 500
         if batch:
             detect_batch(model, db, batch, detector_settings)
         return export_run(db, args.output_dir, cameras, configuration, perf_counter() - start)
@@ -239,6 +255,7 @@ def main():
     parser.add_argument("--imgsz", type=int, default=960)
     parser.add_argument("--batch", type=int, default=4)
     parser.add_argument("--device", default="cpu")
+    parser.add_argument("--half", action="store_true", help="Use FP16 on the selected CUDA device.")
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--max-det", type=int, default=300)
     parser.add_argument("--agnostic-nms", action=argparse.BooleanOptionalAction, default=True)

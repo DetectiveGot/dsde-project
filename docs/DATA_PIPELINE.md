@@ -10,16 +10,42 @@
 
 The baseline build never opens the images to run YOLO. The `--source-dir` option must point to the validated exports when `other/BKK_CCTV` is absent. Use `--output` to build comparison datasets without overwriting the baseline. The [validation guide](DATA_VALIDATION.md) explains how to interpret coverage.
 
-## Independent run
+## Independent pilot
 
 1. Install `requirements-inference.txt`. For the pilot CPU build, install `torch==2.9.1+cpu` and `torchvision==0.24.1+cpu` from `https://download.pytorch.org/whl/cpu` before installing the project requirements. Copy the SHA-256-verified [official model asset](https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26l.pt) to `models/yolo26l.pt`.
-2. Run `python -m src.cctv_ingest --workers 6` if the full inventory is missing.
+2. The recorded CPU pilot used the original byte-checksum inventory in `data/interim/inventory/`. Use the reviewed inventory below for new runs. Its additional pixel check may reject pilot captures that the original accepted.
 3. For the documented sample use `python -m src.cctv_inference --camera 277 --camera 126 --camera 112 --camera 150 --camera 206 --camera 939 --pilot-per-camera 6 --low-light-extra 4 --output-dir data/interim/runs/yolo26l-pilot-01`.
 4. Run `python -m src.review_pilot --run-dir data/interim/runs/yolo26l-pilot-01`. Supply `--legacy-counts` optionally to compare image-level counts with the matched legacy manifest.
 5. Run `python -m src.traffic_analysis --run-dir data/interim/runs/yolo26l-pilot-01 --output data/interim/pilot/camera_hour.csv.gz`. Pilot data cannot overwrite the saved baseline or use full-archive image coverage.
 6. For an enriched pilot run `python -m src.enrich_traffic --input data/interim/pilot/camera_hour.csv.gz --output data/interim/pilot/camera_hour_external.csv.gz`. The original inference and camera-hour artifacts remain separate. Generate findings with `python -m src.traffic_insights --dataset data/interim/pilot/camera_hour_external.csv.gz`.
 
-After validating the device and review scope, run `python -m src.cctv_inference --full --device 0 --batch 8 --output-dir data/interim/runs/yolo26l-full-01` in a CUDA-enabled environment. Repeat the identical command to resume. Use `--retry-errors` to retry recorded inference failures. CPU is the default; the tested pilot rate would imply roughly 134 hours on this CPU at the same settings. GPU throughput has not been measured. The full inference run has not been executed.
+## Independent full archive
+
+Install the PyTorch and TorchVision CUDA 12.8 wheels in an environment with Python 3.12 and a compatible NVIDIA driver. Then install the project requirements. The [PyTorch version matrix](https://pytorch.org/get-started/previous-versions/) lists other CUDA variants.
+
+```powershell
+python -m pip install torch==2.9.1 torchvision==0.24.1 --index-url https://download.pytorch.org/whl/cu128
+python -m pip install -r requirements-inference.txt -r requirements-collection.txt
+python -c "import torch; print(torch.__version__, torch.cuda.get_device_name(0)); print(torch.ones(2, device='cuda').sum().item())"
+python -m src.cctv_ingest --output-dir data/interim/inventory-reviewed --workers 8
+python -m src.cctv_inference --inventory-dir data/interim/inventory-reviewed --pilot-per-camera 3 --device 0 --batch 8 --half --output-dir data/interim/runs/yolo26l-gpu-check
+python -m src.cctv_inference --inventory-dir data/interim/inventory-reviewed --full --device 0 --batch 8 --half --output-dir data/interim/runs/yolo26l-full-01
+```
+
+The inventory maintains raw-file and decoded RGB checksums. Within each camera it retains the first usable copy of a pixel-identical frame by archive timestamp. Later copies remain in the inventory and acquire a rejection reason and a link to the retained capture. Low luminance alone does not exclude a decodable image.
+
+Repeat the full command with the same settings and output directory to resume. SQLite commits each completed image. Add `--retry-errors` to reprocess saved failures after diagnosing them. Use a different output directory when changing the manifest, model, precision, or inference settings. The benchmark measured 300 images from all 100 cameras in 13.83 seconds of inference processing, including model setup, file validation, decode, cleaning, checkpoint writes, and export. At 21.7 images/s the 61,319-image projection is about 47 minutes, before long-run differences in GPU utilization, image sizes and export overhead.
+
+Proceed with the camera-hour build after the full validation command succeeds. Collect or transfer the three verified provider snapshots before enrichment. Use the same reviewed road assignments for aggregation and enrichment.
+
+```powershell
+python -m src.validate_inference --inventory-dir data/interim/inventory-reviewed --run-dir data/interim/runs/yolo26l-full-01
+python -m src.traffic_analysis --run-dir data/interim/runs/yolo26l-full-01 --images-dir data/raw/cctv_images --roads docs/reviewed_roads.csv --output data/processed/traffic_analysis/camera_hour_independent.csv.gz
+python -m src.enrich_traffic --input data/processed/traffic_analysis/camera_hour_independent.csv.gz --inventory-dir data/interim/inventory-reviewed --roads docs/reviewed_roads.csv --output data/processed/traffic_analysis/camera_hour_independent_external.csv.gz
+python -m src.traffic_insights --dataset data/processed/traffic_analysis/camera_hour_independent_external.csv.gz
+python -m unittest discover -s tests -v
+python -m streamlit run traffic_dashboard.py
+```
 
 ## Package verification
 

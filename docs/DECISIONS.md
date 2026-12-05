@@ -1,5 +1,11 @@
 # Decisions
 
+## 2026-12-05
+
+- Use the benchmarked CUDA FP16 inference settings for the full run. Keep the checksum-pinned checkpoint, 960-pixel input limit, confidence and IoU thresholds, four classes, and class-agnostic NMS. Record precision in the resumable run configuration.
+- Preserve the original inventory and dashboard artifacts. For the independent full analysis, reject subsequent exact RGB repeats within each camera and retain the earliest capture. Preserve the rejected filename and reference in the reviewed inventory. Continue organizing time by filename rather than imputing camera-clock corrections from sampled overlays.
+- Apply the reviewed road assignments only to the independent full artifacts. An OSM proximity candidate requires corroborating metadata before it can affect road-class findings.
+
 ## 2026-12-04
 
 - Preserve the working full-sample artifact for the dashboard while building an independent pipeline. Keep pilot results in a distinct run and compare only corresponding image keys.

@@ -6,10 +6,40 @@ import unittest
 import pandas as pd
 
 from src.cctv_inference import clean_boxes, export_run, open_run, write_result
+from src.cctv_ingest import file_digest, write_json
 from src.traffic_analysis import detection_images, validate_run, write_gzip_csv
+from src.validate_inference import validate_full_run
 
 
 class InferenceOutputTest(unittest.TestCase):
+    def test_full_validation_reconciles_rejects_and_image_dimensions(self):
+        with TemporaryDirectory() as folder:
+            inventory = Path(folder)
+            run = inventory / "run"
+            run.mkdir()
+            row = SimpleNamespace(path="1/valid.jpg", camera_id="1", timestamp="2026-08-25T07:00:00+07:00")
+            reject = SimpleNamespace(path="1/frozen.jpg", camera_id="1", timestamp="2026-08-25T07:10:00+07:00")
+            manifest = inventory / "manifest.csv"
+            pd.DataFrame([dict(vars(row), width=16, height=16, quality_status="usable", reject_reason=""),
+                          dict(vars(reject), width=16, height=16, quality_status="rejected",
+                               reject_reason="duplicate_pixels")]).to_csv(manifest, index=False)
+            cameras = pd.DataFrame({"camera_id": ["1"]})
+            cameras.to_csv(inventory / "cameras_clean.csv", index=False)
+            config = {"scope": "full", "manifest_sha256": file_digest(manifest), "settings": {"conf": .15}}
+            write_json(inventory / "inventory.json", {**config, "manifest_rows": 2, "camera_ids": ["1"]})
+            db = open_run(run / "checkpoint.sqlite3", config)
+            with db:
+                write_result(db, row, "analyzed", detections=[], discarded=0)
+                write_result(db, reject, "rejected", "duplicate_pixels")
+            export_run(db, run, cameras, config, 0)
+            checked = validate_full_run(run, inventory)
+            self.assertEqual((checked["analyzed"], checked["rejected"], checked["zero_detection_images"]), (1, 1, 1))
+            write_result(db, row, "analyzed", detections=[("car", .9, 1, 1, 17, 15)], discarded=0)
+            export_run(db, run, cameras, config, 0)
+            db.close()
+            with self.assertRaisesRegex(ValueError, "inconsistent clean box"):
+                validate_full_run(run, inventory)
+
     def test_gzip_output_is_independent_of_temporary_filename(self):
         with TemporaryDirectory() as folder:
             first = Path(folder) / "first.csv.gz"

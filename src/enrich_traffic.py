@@ -89,7 +89,10 @@ def join_providers(cells, crosswalk, weather, coverage):
         raise ValueError("Camera-hour dataset contains duplicate keys.")
     result = cells.merge(crosswalk, on="camera_id", how="left", validate="many_to_one")
     # Never attach a road class to a different existing label or an unknown observed approach.
-    different_road = result["road"].map(normalized_road).ne(result["official_road_label"].fillna("").map(normalized_road))
+    match_label = result["official_road_label"]
+    if "reviewed_road_label" in result:
+        match_label = result["reviewed_road_label"].fillna(match_label)
+    different_road = result["road"].map(normalized_road).ne(match_label.fillna("").map(normalized_road))
     conflict = different_road & result["road_match_status"].eq("name_and_geometry")
     result.loc[conflict, ["road_match_status", "road_confidence"]] = ["dataset_road_conflict", "unverified"]
     status = result["road_match_status"].ne("name_and_geometry")
@@ -101,7 +104,7 @@ def join_providers(cells, crosswalk, weather, coverage):
     return result
 
 
-def enrich(input_file, output, external, inventory):
+def enrich(input_file, output, external, inventory, roads_path=None):
     from pypdf import PdfReader
 
     cells = pd.read_csv(input_file, dtype={"camera_id": "string", "location_detail_en": "string"})
@@ -120,8 +123,18 @@ def enrich(input_file, output, external, inventory):
     calendar = parse_calendar("\n".join(page.extract_text() for page in PdfReader(io.BytesIO(raw_calendar)).pages))
     dates = pd.DataFrame({"date": pd.date_range(parameters["start_date"], parameters["end_date"]).strftime("%Y-%m-%d")})
     dates["financial_holiday"] = dates["date"].isin(calendar["date"])
-    official = camera_metadata(inventory / "cameras_clean.csv")
-    crosswalk = road_crosswalk(official, roads)
+    metadata = inventory / "cameras_clean.csv"
+    official = camera_metadata(metadata)
+    if roads_path is None:
+        crosswalk = road_crosswalk(official, roads)
+    else:
+        reviewed = camera_metadata(metadata, roads_path)
+        crosswalk = road_crosswalk(reviewed, roads)
+        overrides = reviewed.loc[reviewed["road_source"].eq("Road override")].set_index("camera_id")["road"]
+        crosswalk["reviewed_road_label"] = crosswalk["camera_id"].map(overrides)
+        if crosswalk.loc[crosswalk["reviewed_road_label"].notna(), "road_match_status"].ne("name_and_geometry").any():
+            raise ValueError("Each reviewed road assignment must match nearby OSM geometry.")
+        crosswalk["official_road_label"] = crosswalk["camera_id"].map(official.set_index("camera_id")["road"])
     result = join_providers(cells, crosswalk, weather, dates)
     if len(result) != len(cells) or not result[HOUR_KEY + ["images", "vehicles"]].equals(cells[HOUR_KEY + ["images", "vehicles"]]):
         # Pandas may change string storage when joining, so verify values independently of storage dtype.
@@ -140,6 +153,8 @@ def enrich(input_file, output, external, inventory):
     write_atomic(output, lambda pending: write_gzip_csv(pending, result))
     write_csv(output.with_suffix("").with_suffix(".road-crosswalk.csv"), crosswalk)
     info["output_sha256"] = file_digest(output)
+    if roads_path is not None:
+        info["road_overrides_sha256"] = file_digest(roads_path)
     write_json(output.with_suffix("").with_suffix(".provenance.json"), info)
     return info
 
@@ -150,11 +165,12 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--external-dir", type=Path, default=EXTERNAL_DIR)
     parser.add_argument("--inventory-dir", type=Path, default=INVENTORY_DIR)
+    parser.add_argument("--roads", type=Path, help="Use the same reviewed road assignments as the camera-hour build.")
     args = parser.parse_args()
     if (not args.output.name.endswith(".csv.gz") or args.output.resolve() in {args.input.resolve(), DEFAULT_OUTPUT.resolve()} or
             args.output.resolve().is_relative_to(RAW_DIR)):
         parser.error("Specify a separate .csv.gz output outside the official raw inputs.")
-    print(json.dumps(enrich(args.input, args.output, args.external_dir, args.inventory_dir), indent=2))
+    print(json.dumps(enrich(args.input, args.output, args.external_dir, args.inventory_dir, args.roads), indent=2))
 
 
 if __name__ == "__main__":

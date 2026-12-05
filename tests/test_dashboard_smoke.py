@@ -10,7 +10,7 @@ from src.traffic_analysis import ROOT
 
 
 class DashboardSmokeTest(unittest.TestCase):
-    def test_baseline_pilot_and_empty_selection(self):
+    def test_baseline_independent_runs_and_empty_selection(self):
         with TemporaryDirectory() as temp:
             data = Path(temp) / "data"
             baseline = data / "processed/traffic_analysis/camera_hour.csv.gz"
@@ -27,12 +27,18 @@ class DashboardSmokeTest(unittest.TestCase):
                 "yolo:Truck": [0, 0], "yolo:Bus": [0, 0],
             })
             samples.to_csv(baseline, index=False)
+            full = baseline.with_name("camera_hour_independent.csv.gz")
+            samples.assign(images=[0, 4], raw_images=[0, 4], dataset_version="independent_full").to_csv(full, index=False)
             samples.assign(images=[0, 1], vehicles=[0, 0], zero_vehicle_images=[0, 1], raw_images=None,
                            dataset_version="independent_pilot", **{"yolo:Car": [0, 0]}).to_csv(pilot, index=False)
             with patch("src.traffic_analysis.DEFAULT_OUTPUT", baseline):
                 app = AppTest.from_file(str(ROOT / "traffic_dashboard.py"), default_timeout=30).run()
                 self.assertFalse(app.exception)
                 self.assertEqual({metric.label: metric.value for metric in app.metric}["Vehicle detections"], "3")
+                next(field for field in app.selectbox if field.label == "Dataset").select("Independent full archive")
+                app.run()
+                self.assertFalse(app.exception)
+                self.assertEqual({metric.label: metric.value for metric in app.metric}["Images analyzed"], "4")
                 next(field for field in app.selectbox if field.label == "Dataset").select("Independent pilot")
                 app.run()
                 self.assertFalse(app.exception)

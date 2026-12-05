@@ -4,11 +4,37 @@ import unittest
 
 import pandas as pd
 from PIL import Image
+from PIL.PngImagePlugin import PngInfo
 
 from src.cctv_ingest import build_inventory, capture_time, official_cameras
 
 
 class CCTVIngestTest(unittest.TestCase):
+    def test_inventory_rejects_same_pixels_in_different_files_from_one_camera(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            archive = root / "images"
+            def camera_metadata(camera_id, count):
+                return {"camera_id": camera_id, "location": "Local name", "location_en": "",
+                        "location_detail_en": "", "latitude": 13.7, "longitude": 100.5, "image_count": count}
+            metadata = root / "cctv_info.csv"
+            pd.DataFrame([camera_metadata("1", 2), camera_metadata("2", 1)]).to_csv(metadata, index=False)
+            for camera in ("1", "2"):
+                (archive / camera).mkdir(parents=True)
+            picture = Image.new("RGB", (16, 16), "red")
+            picture.save(archive / "1/1_a_20260825_060000.png")
+            extra = PngInfo()
+            extra.add_text("capture", "separate file")
+            picture.save(archive / "1/1_a_20260825_061000.png", pnginfo=extra)
+            picture.save(archive / "2/2_a_20260825_061000.png", pnginfo=extra)
+            summary = build_inventory(metadata, archive, root / "output")
+            self.assertEqual(summary["rejection_counts"], {"duplicate_pixels": 1})
+            manifest = pd.read_csv(root / "output/manifest.csv")
+            self.assertEqual(manifest["sha256"].nunique(), 2)
+            self.assertEqual(manifest["decoded_sha256"].nunique(), 1)
+            self.assertEqual(manifest.loc[1, "duplicate_of"], manifest.loc[0, "path"])
+            self.assertEqual(manifest.loc[2, "quality_status"], "usable")
+
     def test_metadata_capture_keys_and_quality_states(self):
         with TemporaryDirectory() as temp:
             root = Path(temp)

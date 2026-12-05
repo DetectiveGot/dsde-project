@@ -24,7 +24,7 @@ IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp"}
 CAPTURE_SUFFIX = re.compile(r"_(\d{8}_\d{6})\.[^.]+$")
 MANIFEST_COLUMNS = [
     "camera_id", "path", "timestamp", "decode_status", "quality_status", "reject_reason",
-    "width", "height", "size_bytes", "sha256", "mean_luminance", "duplicate_of",
+    "width", "height", "size_bytes", "sha256", "decoded_sha256", "mean_luminance", "duplicate_of",
 ]
 
 
@@ -100,7 +100,7 @@ def inspect_capture(entry):
     timestamp = capture_time(camera_id, path.name)
     row = dict(camera_id=camera_id, path=f"{camera_id}/{path.name}", timestamp=timestamp,
                decode_status="not_attempted", quality_status="rejected", reject_reason="",
-               width=None, height=None, size_bytes=None, sha256="", mean_luminance=None, duplicate_of="")
+               width=None, height=None, size_bytes=None, sha256="", decoded_sha256="", mean_luminance=None, duplicate_of="")
     if timestamp is None:
         return dict(row, reject_reason="invalid_capture_key")
     try:
@@ -112,7 +112,10 @@ def inspect_capture(entry):
         with Image.open(io.BytesIO(payload)) as image:
             image.load()
             brightness = ImageStat.Stat(image.resize((64, 64)).convert("L")).mean[0]
-            row.update(width=image.width, height=image.height, mean_luminance=round(brightness, 2))
+            pixels = hashlib.sha256(f"{image.width}x{image.height}:RGB\n".encode("ascii"))
+            pixels.update(image.convert("RGB").tobytes())
+            row.update(width=image.width, height=image.height, decoded_sha256=pixels.hexdigest(),
+                       mean_luminance=round(brightness, 2))
     except (OSError, ValueError, UnidentifiedImageError, Image.DecompressionBombError):
         return dict(row, decode_status="failed", reject_reason="decode_failed")
     # Low luminance is a quality flag, not a reason to discard an otherwise decodable capture.
@@ -122,18 +125,23 @@ def inspect_capture(entry):
 def deduplicate(rows):
     first_capture = {}
     first_content = {}
+    first_pixels = {}
     for row in rows:
         if row["decode_status"] != "ok":
             continue
         capture = (row["camera_id"], row["timestamp"])
         content = (row["camera_id"], row["sha256"])
+        pixels = (row["camera_id"], row["decoded_sha256"])
         if capture in first_capture:
             row.update(quality_status="rejected", reject_reason="duplicate_timestamp", duplicate_of=first_capture[capture])
         elif content in first_content:
             row.update(quality_status="rejected", reject_reason="duplicate_image", duplicate_of=first_content[content])
+        elif pixels in first_pixels:
+            row.update(quality_status="rejected", reject_reason="duplicate_pixels", duplicate_of=first_pixels[pixels])
         else:
             first_capture[capture] = row["path"]
             first_content[content] = row["path"]
+            first_pixels[pixels] = row["path"]
 
 
 def select_files(paths, limit):

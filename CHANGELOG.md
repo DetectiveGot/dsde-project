@@ -9,6 +9,8 @@
 - Joined verified weather and calendar data, corroborated road classifications with OSM geometry, and added matched descriptive result generation.
 - Added explicit baseline and pilot selection, filter-aware Insights, a proportional-symbol size legend, and a dashboard smoke test.
 - Made camera-hour gzip exports independent of temporary filenames and documented clean-clone handoff and submission checks.
+- Added CUDA FP16 full-run settings and checkpoint progress, decoded-pixel repeat checks, full-export validation, and independently reviewed road assignments.
+- Added separate full-archive datasets to the dashboard selector alongside the inherited and pilot scopes.
 
 ## Existing baseline
 

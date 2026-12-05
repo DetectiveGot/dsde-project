@@ -28,6 +28,9 @@ class TrafficEnrichmentTest(unittest.TestCase):
         self.assertEqual(joined["images"].tolist(), [1, 0])
         self.assertEqual(joined["precipitation"].tolist(), [0, 0])
         self.assertEqual(joined["financial_holiday"].tolist(), [False, False])
+        reviewed = crosswalk.assign(official_road_label=[UNKNOWN_ROAD, UNKNOWN_ROAD],
+                                    reviewed_road_label=["Sam Sen Road", None])
+        self.assertEqual(join_providers(cells, reviewed, weather, calendar).loc[0, "road_class"], "primary")
 
     def test_rain_comparison_matches_conditions_per_camera_and_hour(self):
         rows = pd.DataFrame({

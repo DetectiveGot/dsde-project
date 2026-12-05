@@ -13,7 +13,7 @@ Shared instructions are in [AGENTS.md](AGENTS.md). See the [project status](docs
 | Coverage | Analyzed images, zero-detection images, observed camera-hours, and archive coverage. |
 | Insights | Filtered composition and matched time, weekend, and wet/dry comparisons with sample sizes and limitations. |
 
-The **Dataset** selector keeps the inherited baseline, enriched baseline, and independent pilot separate. It lists only artifacts available in the checkout. The default remains the inherited baseline when present.
+The **Dataset** selector keeps inherited results, the independent pilot, and the independently processed full archive in separate scopes. It lists prepared and enriched artifacts available in the checkout. The inherited baseline is the default when present.
 
 ## Run locally
 
