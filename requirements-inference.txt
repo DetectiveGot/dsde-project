@@ -1,4 +1,8 @@
--r requirements-pipeline.txt
-torch==2.9.1
-torchvision==0.24.1
+-r requirements-traffic.txt
+Pillow>=11,<14
+# Use the tested CUDA wheels on Windows x64 with the repository's Python 3.12.
+torch @ https://download-r2.pytorch.org/whl/cu128/torch-2.9.1%2Bcu128-cp312-cp312-win_amd64.whl#sha256=3a01f0b64c10a82d444d9fd06b3e8c567b1158b76b2764b8f51bfd8f535064b0 ; sys_platform == "win32" and platform_machine == "AMD64" and python_version == "3.12"
+torchvision @ https://download-r2.pytorch.org/whl/cu128/torchvision-0.24.1%2Bcu128-cp312-cp312-win_amd64.whl#sha256=33ecea57afa1daeedfed443a8a0cb8e4b0b403fdf18c2a328ba6f9069d403384 ; sys_platform == "win32" and platform_machine == "AMD64" and python_version == "3.12"
+torch==2.9.1 ; sys_platform != "win32" or platform_machine != "AMD64" or python_version != "3.12"
+torchvision==0.24.1 ; sys_platform != "win32" or platform_machine != "AMD64" or python_version != "3.12"
 ultralytics==8.4.216

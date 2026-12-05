@@ -159,7 +159,7 @@ def add_local_hours(rows):
     return rows.assign(date=rows["timestamp"].dt.strftime("%Y-%m-%d"), hour=rows["timestamp"].dt.hour)
 
 
-def build_camera_hours(processed, metadata_path, roads_path=None, images_dir=None, independent=False):
+def build_camera_hours(processed, metadata_path, roads_path=None, images_dir=None, independent=False, *, manifest=None):
     images = detection_images(processed, independent=independent)
     cameras = camera_metadata(metadata_path, roads_path)
     rejected = archive_timestamps(read_csv(processed / "rejected_images.csv", ["camera_id", "path"]))
@@ -172,8 +172,13 @@ def build_camera_hours(processed, metadata_path, roads_path=None, images_dir=Non
     spans = [observed["date"], rejects["date"]]
     counts = observed.drop(columns=["timestamp", "path"]).groupby(HOUR_KEY, observed=True).sum()
     counts = counts.join(rejects.groupby(HOUR_KEY, observed=True).size().rename("rejected_images"), how="outer")
-    if images_dir is not None:
-        archive = add_local_hours(archive_coverage(images, rejected, images_dir))
+    if manifest is not None or images_dir is not None:
+        if manifest is not None:
+            # Full-run validation reconciles the manifest to inference before aggregation.
+            timestamped = read_csv(manifest, IMAGE_KEY).dropna(subset=["timestamp"])
+            archive = add_local_hours(image_keys(timestamped))
+        else:
+            archive = add_local_hours(archive_coverage(images, rejected, images_dir))
         spans.append(archive["date"])
         counts = counts.join(archive.groupby(HOUR_KEY, observed=True).size().rename("raw_images"), how="outer")
 
@@ -182,7 +187,7 @@ def build_camera_hours(processed, metadata_path, roads_path=None, images_dir=Non
     camera_ids = sorted(set(cameras["camera_id"]) | set(counts.index.get_level_values("camera_id")))
     grid = pd.MultiIndex.from_product([camera_ids, dates, range(24)], names=HOUR_KEY)
     cells = counts.reindex(grid).fillna(0).astype("int64").reset_index()
-    if images_dir is None:
+    if manifest is None and images_dir is None:
         cells["raw_images"] = pd.NA
 
     cells = cells.merge(cameras, on="camera_id", how="left", validate="many_to_one")

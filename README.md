@@ -13,7 +13,7 @@ Shared instructions are in [AGENTS.md](AGENTS.md). See the [project status](docs
 | Coverage | Analyzed images, zero-detection images, observed camera-hours, and archive coverage. |
 | Insights | Filtered composition and matched time and weekend comparisons. Enriched datasets also show a rainy/dry comparison chart and sample counts. |
 
-The **Dataset** selector keeps inherited results, the independent pilot, and the independently processed full archive in separate scopes. It lists prepared and enriched artifacts available in the checkout. The inherited baseline is the default when present.
+The **Dataset** selector lists the artifacts available in the checkout. A clean independent build opens **Enriched independent full archive** by default. A workspace with the inherited baseline still opens that baseline first.
 
 Select **Enriched independent full archive** for the validated independent analysis. It includes 60,331 analyzed images and 571,434 detections from 100 cameras. The archive inventory includes 988 excluded exact-pixel repeats. See the [full-run commands](docs/DATA_PIPELINE.md#independent-full-archive) and [findings](docs/ANALYSIS_INSIGHTS.md#independent-full-archive).
 
@@ -25,28 +25,32 @@ The selection applies to the overview, map, time and road charts, CSV export, co
 
 ## Run locally
 
-From this main project folder, use a Python 3.10+ environment with pip.
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and open a terminal at the repository root. Place the three supplied inputs here:
 
-```powershell
-python -m pip install -r requirements-traffic.txt
-python -m streamlit run traffic_dashboard.py
+```text
+data/raw/cctv_images/<camera_id>/<capture>.jpg
+data/raw/cctv_info.csv
+models/yolo26l.pt
 ```
 
-For independent metadata and image validation install `requirements-pipeline.txt`, then run `python -m src.cctv_ingest --workers 6`. The command reads the official files under `data/raw/` and writes the inventory under `data/interim/inventory/`.
-
-The [pipeline guide](docs/DATA_PIPELINE.md) covers the pinned model, provider collection, independent pilot, and resumable full-run command. The trusted checkpoint goes in `models/yolo26l.pt`. Keep weights, raw data, and generated artifacts outside Git.
-
-### Teammate setup
-
 ```powershell
-git clone --branch main https://github.com/DetectiveGot/dsde-project.git
-cd dsde-project
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-traffic.txt
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+uv venv
+uv pip install -r requirements-pipeline.txt
+uv run python run_pipeline.py
+uv run streamlit run traffic_dashboard.py
 ```
 
-For the dashboard, transfer the prepared `data/processed/traffic_analysis/camera_hour.csv.gz` from the authorized project handoff. For the independent route, place the instructor's two inputs under `data/raw/`, verify the checkpoint against `models/yolo26l.provenance.json`, and follow the [pipeline commands](docs/DATA_PIPELINE.md). The [source registry](docs/DATA_SOURCES.md) records verified acquisitions and raw-response checksums. Local provider snapshots and generated CSVs are ignored by Git. Recollect public data or transfer permitted copies alongside their provenance.
+The repository pins Python 3.12. The pipeline requirements install inference, data processing, PDF parsing, and Streamlit. The runner automatically selects CUDA device 0 with FP16 when PyTorch detects a compatible NVIDIA GPU. It falls back to CPU when CUDA is unavailable. Use `--device cpu` to opt into CPU or `--device 1` to select a second CUDA device. The full archive takes substantially longer on CPU. The first run needs internet access to collect OpenStreetMap, Open-Meteo, and Bank of Thailand data.
+
+The runner verifies the checkpoint against `models/yolo26l.provenance.json`, inventories and deduplicates the official archive, performs independent YOLO inference, and validates the exports before publishing both dashboard datasets. The two files are `camera_hour_independent.csv.gz` and `camera_hour_independent_external.csv.gz` in `data/processed/traffic_analysis/`. The resulting dashboard uses the four YOLO vehicle classes. Keep raw inputs, weights, and generated files outside Git.
+
+Run the same pipeline command again after an interruption. `data/interim/pipeline/` holds the inventory, SQLite inference checkpoint, provider responses, and validation receipt. Completed images and verified provider responses are reused, and recorded inference errors are retried. Keep inputs and inference settings consistent when resuming. To start separately, pass `--work-dir data/interim/pipeline-new`. The runner publishes the independent dashboard files after validating the run and enrichment. See [pipeline details](docs/DATA_PIPELINE.md).
+
+Run these commands in a standalone checkout. If you already ran `uv init` and created a `pyproject.toml` for this directory, add `managed = false` under `[tool.uv]` so `uv run` uses the environment installed by the requirements command. [uv project settings](https://docs.astral.sh/uv/reference/settings/#managed)
+
+### Reuse a prepared dataset
+
+When an authorized prepared dataset is already available, install `requirements-traffic.txt` instead and start Streamlit. Transfer the independent CSVs with their provenance for a reproducible demo. The inherited baseline described below remains a separate option.
 
 The prepared dashboard dataset is at `data/processed/traffic_analysis/camera_hour.csv.gz`. Running the dashboard only requires this prepared file. To rebuild it when the source exports are available, pass their location and optionally the raw archive directory.
 
@@ -56,7 +60,7 @@ python src/traffic_analysis.py --source-dir path/to/validated-export --images-di
 
 Omit `--images-dir` if you only have the CSV exports. This retains the processed-image counts and known rejection counts, with archive totals blank. `--images-dir` accepts the directory containing the camera-ID folders. The legacy build reads filenames for coverage. Supply `--source-dir` if the default `other/BKK_CCTV` is unavailable. The independent inference workflow and collection status are tracked in the [pipeline](docs/DATA_PIPELINE.md).
 
-## Existing inputs
+## Inherited baseline inputs
 
 | Path relative to the source root | Use |
 | --- | --- |
@@ -66,7 +70,7 @@ Omit `--images-dir` if you only have the CSV exports. This retains the processed
 | `data/processed/rejected_images.csv` | Captures with explicit rejection records. |
 | `processed/cameras_clean.csv` | Camera names, description, and coordinates keyed by camera ID. |
 
-The pipeline uses the saved full run from `yolo26l.pt` and reuses the classifier output produced by the notebook and `labeling/vehicle_clf.joblib`. It requires neither model weights nor inference at runtime. The `final_yolo26l` export has fewer evaluated images, and the notebook's `cctv_density.csv` is a normalized, interpolated minute-of-day profile. The analysis uses the full-run image manifest and clean detections as its count sources.
+The inherited baseline build uses the saved full detection run and its detailed classifier export. The independent runner uses the official raw captures and pinned weights to produce fresh coarse vehicle detections.
 
 The metadata has no dedicated road column. The pipeline uses road names explicitly stated in the camera location text, keeps ambiguous locations under **Road unspecified**, and displays the original camera location in the dashboard. To provide verified road assignments, pass `--roads path/to/roads.csv` with columns `camera_id,road`. Overrides are recorded in the camera table.
 
@@ -80,12 +84,12 @@ The metadata has no dedicated road column. The pipeline uses road names explicit
 - **Coverage.** The coverage table reports processed images, observed camera-hours, known rejects, and archived image totals when provided. Captures that never reached the archive cannot be counted without a capture schedule. Empty hours remain blank in averages. The supplied archive covers August 25–31, 2026, with captures in the 06:00–21:59 hour bins. The 21:00 bin has relatively few images.
 - **Interpretation.** Snapshot detections measure vehicles visible in a camera view at capture time. The same vehicle can appear repeatedly. Camera framing, image quality, and detection errors affect comparisons. These counts cannot establish traffic flow, speed, or unique vehicles moving through a road segment.
 
-The included build contains 60,147 processed images from 100 cameras, including 2,943 zero-vehicle images and 560,062 retained detections. Of 61,319 archived images, 504 are known rejects and 668 have no matching image result or rejection record. The detailed export matches 10,915 detections, with 10,342 accepted labels. Fifty-eight cameras have explicit road names in their metadata. Cameras without a named road remain in the overall analysis and map. The seven sampled dates support day comparisons and give one occurrence of each weekday. A recurring weekly pattern would require repeated weeks.
+The inherited build contains 60,147 processed images from 100 cameras, including 2,943 zero-vehicle images and 560,062 retained detections. Of 61,319 archived images, 504 are known rejects and 668 have no matching image result or rejection record. The detailed export matches 10,915 detections, with 10,342 accepted labels. Fifty-eight cameras have explicit road names in their metadata. Cameras without a named road remain in the overall analysis and map. The seven sampled dates support day comparisons and give one occurrence of each weekday. A recurring weekly pattern would require repeated weeks.
 
 ## Run the tests
 
 ```powershell
-python -m unittest discover -s tests -v
+uv run python -m unittest discover -s tests -v
 ```
 
 The tests check source reconciliation, timestamp conversion, archive coverage, zero-vehicle images, missing hours, weighting, road overrides, and matched-day comparisons. Visualization tests check color stability, road composition denominators, filter intersections, gaps in time series, and proportional map symbols.

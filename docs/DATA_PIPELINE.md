@@ -1,5 +1,15 @@
 # Data pipeline
 
+## One-command independent build
+
+With the official images, camera metadata, and pinned model in their [required locations](../README.md#run-locally), run `uv run python run_pipeline.py` after installing `requirements-pipeline.txt`. The runner calls the existing inventory, inference, validation, provider, aggregation, and enrichment code. It builds the two independent dashboard CSVs from raw inputs and live provider responses.
+
+The default state directory is `data/interim/pipeline/`. The runner saves input fingerprints and an inventory receipt, reuses the inference SQLite checkpoint, and retains checksum-verified responses from providers that have already succeeded. Repeat the command with the same inputs and settings to resume. After an input change, use a new work directory under `data/interim/`. The inventory tracks captures whose filename time is invalid. Camera-hour coverage uses timestamped captures from the validated manifest.
+
+The runner stages the dashboard artifacts before publishing them to `data/processed/traffic_analysis/`. The enriched file has a companion provider provenance JSON and a road crosswalk CSV. A provider failure stops publication and leaves the completed inference checkpoint ready for retry. The existing dashboard artifacts remain available throughout staging.
+
+## Individual stages
+
 | Stage | Input and output | Current command or gap |
 | --- | --- | --- |
 | Official intake | `data/raw/cctv_info.csv` and `data/raw/cctv_images/` → `data/interim/inventory/{manifest.csv,cameras_clean.csv,archive_camera_counts.csv,inventory.json}` | `python -m src.cctv_ingest --workers 6`. Use `--camera` and `--per-camera` with a separate `--output-dir` for pilot scope. |
@@ -12,7 +22,7 @@ The baseline build never opens the images to run YOLO. The `--source-dir` option
 
 ## Independent pilot
 
-1. Install `requirements-inference.txt`. For the pilot CPU build, install `torch==2.9.1+cpu` and `torchvision==0.24.1+cpu` from `https://download.pytorch.org/whl/cpu` before installing the project requirements. Copy the SHA-256-verified [official model asset](https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26l.pt) to `models/yolo26l.pt`.
+1. Install `requirements-inference.txt` in Python 3.12. The inference CLI defaults to CPU even if the environment has CUDA wheels. Copy the SHA-256-verified [official model asset](https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26l.pt) to `models/yolo26l.pt`.
 2. The recorded CPU pilot used the original byte-checksum inventory in `data/interim/inventory/`. Use the reviewed inventory below for new runs. Its additional pixel check may reject pilot captures that the original accepted.
 3. For the documented sample use `python -m src.cctv_inference --camera 277 --camera 126 --camera 112 --camera 150 --camera 206 --camera 939 --pilot-per-camera 6 --low-light-extra 4 --output-dir data/interim/runs/yolo26l-pilot-01`.
 4. Run `python -m src.review_pilot --run-dir data/interim/runs/yolo26l-pilot-01`. Supply `--legacy-counts` optionally to compare image-level counts with the matched legacy manifest.
@@ -21,11 +31,10 @@ The baseline build never opens the images to run YOLO. The `--source-dir` option
 
 ## Independent full archive
 
-Install the PyTorch and TorchVision CUDA 12.8 wheels in an environment with Python 3.12 and a compatible NVIDIA driver. Then install the project requirements. The [PyTorch version matrix](https://pytorch.org/get-started/previous-versions/) lists other CUDA variants.
+With Python 3.12 on Windows x64, the pipeline requirements install the pinned PyTorch and TorchVision CUDA 12.8 wheels. A compatible NVIDIA driver enables GPU inference. The [PyTorch version matrix](https://pytorch.org/get-started/previous-versions/) lists other builds.
 
 ```powershell
-python -m pip install torch==2.9.1 torchvision==0.24.1 --index-url https://download.pytorch.org/whl/cu128
-python -m pip install -r requirements-inference.txt -r requirements-collection.txt
+python -m pip install -r requirements-pipeline.txt
 python -c "import torch; print(torch.__version__, torch.cuda.get_device_name(0)); print(torch.ones(2, device='cuda').sum().item())"
 python -m src.cctv_ingest --output-dir data/interim/inventory-reviewed --workers 8
 python -m src.cctv_inference --inventory-dir data/interim/inventory-reviewed --pilot-per-camera 3 --device 0 --batch 8 --half --output-dir data/interim/runs/yolo26l-gpu-check
@@ -34,7 +43,7 @@ python -m src.cctv_inference --inventory-dir data/interim/inventory-reviewed --f
 
 The inventory maintains raw-file and decoded RGB checksums. Within each camera it retains the first usable copy of a pixel-identical frame by archive timestamp. Later copies remain in the inventory and acquire a rejection reason and a link to the retained capture. Low luminance alone does not exclude a decodable image.
 
-Repeat the full command with the same settings and output directory to resume. SQLite commits each completed image. Add `--retry-errors` to reprocess saved failures after diagnosing them. Use a different output directory when changing the manifest, model, precision, or inference settings. The benchmark measured 300 images from all 100 cameras in 13.83 seconds, including model setup, file validation, decode, cleaning, and checkpoint writes. CSV export follows the measured interval. At 21.7 images/s the 61,319-image projection was about 47 minutes. The actual full run took 32 minutes 4 seconds in the same measured interval and about 32 minutes 29 seconds including startup and export.
+Repeat the full command with the same settings and output directory to resume. SQLite commits each successful batch together and records rejected captures and inference failures individually. Add `--retry-errors` to reprocess saved failures after diagnosing them. Use a different output directory when changing the manifest, model, precision, or inference settings. The benchmark measured 300 images from all 100 cameras in 13.83 seconds, including model setup, file validation, decode, cleaning, and checkpoint writes. CSV export follows the measured interval. At 21.7 images/s the 61,319-image projection was about 47 minutes. The initial full run took 32 minutes 4 seconds in the same measured interval and about 32 minutes 29 seconds including startup and export.
 
 Proceed with the camera-hour build after the full validation command succeeds. Collect or transfer the three verified provider snapshots before enrichment. Use the same reviewed road assignments for aggregation and enrichment.
 

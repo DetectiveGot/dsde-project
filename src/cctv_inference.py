@@ -105,15 +105,19 @@ def open_run(path, configuration):
     return db
 
 
+def _store_result(db, row, status, reason="", detections=None, discarded=None):
+    db.execute("DELETE FROM images WHERE path=?", (row.path,))
+    db.execute("INSERT INTO images VALUES (?, ?, ?, ?, ?, ?, ?)",
+               (row.path, row.camera_id, row.timestamp or None, status, reason,
+                len(detections) if detections is not None else None, discarded))
+    if detections:
+        db.executemany("INSERT INTO boxes VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                       [(row.path, index, *box) for index, box in enumerate(detections)])
+
+
 def write_result(db, row, status, reason="", detections=None, discarded=None):
     with db:
-        db.execute("DELETE FROM images WHERE path=?", (row.path,))
-        db.execute("INSERT INTO images VALUES (?, ?, ?, ?, ?, ?, ?)",
-                   (row.path, row.camera_id, row.timestamp or None, status, reason,
-                    len(detections) if detections is not None else None, discarded))
-        if detections:
-            db.executemany("INSERT INTO boxes VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                           [(row.path, index, *box) for index, box in enumerate(detections)])
+        _store_result(db, row, status, reason, detections, discarded)
 
 
 def detect_batch(model, db, batch, settings):
@@ -137,8 +141,10 @@ def detect_batch(model, db, batch, settings):
             for item in batch:
                 detect_batch(model, db, [item], settings)
         return
-    for (row, _), (detections, discarded) in zip(batch, cleaned):
-        write_result(db, row, "analyzed", detections=detections, discarded=discarded)
+    # A successful batch is committed together so interruptions cannot publish part of it.
+    with db:
+        for (row, _), (detections, discarded) in zip(batch, cleaned):
+            _store_result(db, row, "analyzed", detections=detections, discarded=discarded)
 
 
 def export_run(db, output, cameras, configuration, elapsed):

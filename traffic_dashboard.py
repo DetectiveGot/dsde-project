@@ -371,8 +371,8 @@ def main():
     datasets = {
         "Baseline · inherited detections": DEFAULT_OUTPUT,
         "Enriched baseline · inherited detections": DEFAULT_OUTPUT.with_name("camera_hour_external.csv.gz"),
-        "Independent full archive": DEFAULT_OUTPUT.with_name("camera_hour_independent.csv.gz"),
         "Enriched independent full archive": DEFAULT_OUTPUT.with_name("camera_hour_independent_external.csv.gz"),
+        "Independent full archive": DEFAULT_OUTPUT.with_name("camera_hour_independent.csv.gz"),
         "Independent pilot": pilot_dir / "camera_hour.csv.gz",
         "Enriched independent pilot": pilot_dir / "camera_hour_external.csv.gz",
     }

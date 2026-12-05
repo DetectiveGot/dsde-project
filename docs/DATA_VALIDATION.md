@@ -1,5 +1,12 @@
 # Data validation
 
+## Clean runner verification
+
+On December 5, 2026, the exact four README commands worked in an isolated Windows checkout with 200 official captures across all 100 cameras, fixture metadata with adjusted image counts, and the pinned model. The environment used Python 3.12.16, PyTorch `2.9.1+cu128`, and Streamlit 1.68.0. The runner used live responses from all three providers, validated 907 detections and 40 zero-detection images, and published both independent datasets with 16,800 camera-hour rows. Replay reused inference and provider receipts and reproduced both dashboard dataset hashes.
+
+The 30-test suite passed, including batch rollback, inventory checkpoint reuse, and provider recovery. Streamlit's health endpoint returned HTTP 200 and AppTest rendered both datasets, defaulting to the enriched independent one. Dependency resolution also passed for Apple Silicon macOS and x86-64 Linux. Runtime verification used Windows.
+
+
 - The first independent inventory decoded all 61,319 files and reconciled all 100 metadata counts. The reviewed inventory added decoded-pixel checks and identified 988 repeated captures across the 100 cameras. It retained 60,331 files, including nine below grayscale mean luminance 35. Exact equality does not detect near-identical re-encodes, slowly updating cameras, or blurred images.
 
 - Raw image filenames, camera IDs, and sizes matched the available archive index. The audit decoded 100 processed images, 30 logged rejects, and 30 other unprocessed images as a spot-check. Every sampled image decoded. This does not establish the quality of all images.

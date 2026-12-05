@@ -10,6 +10,8 @@ The pipeline implementation milestone is local commit `948c0f1`. The completed r
 
 The dashboard weather update passed 27 automated tests. Saved-artifact checks verified all three weather choices on each enriched scope and confirmed that the corresponding non-enriched scopes omit the control. The Insights comparison retains both conditions within the other selections. See the [dashboard weather instructions](../README.md#filter-by-weather).
 
+The root `run_pipeline.py` builds both independent dashboard datasets from official metadata, raw captures, and the pinned model. The exact README commands passed in a clean Windows fixture with 200 captures from all 100 cameras, live collection, and 30 tests. Its replay kept the two dataset checksums and three provider receipts. A separate clean full-archive test resumed from its existing SQLite checkpoint. See [validation](DATA_VALIDATION.md) and [run instructions](../README.md#run-locally).
+
 For a fresh checkout, use SHA-256-capable Git with the authorized dsde-project repository. The existing SHA-1 workspace publishes through a SHA-256 checkout of the same verified remote. Compare trees and check upstream ancestry before pushing fast-forwards. GitHub's default branch is `main`.
 
 The December 6 submission checklist remains open for the presentation PDF, video, Google Drive permissions, myCourseVille link, Discord post, and signed-out verification. See [requirements](PROJECT_REQUIREMENTS.md).
