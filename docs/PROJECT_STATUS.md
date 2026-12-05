@@ -3,10 +3,10 @@
 | Requirement | Status | Evidence and next work |
 | --- | --- | --- |
 | Web collection | Completed | Validated 17,737 OSM named ways, 168 Open-Meteo hourly records, and 19 Bank of Thailand calendar entries. Provenance is in `data/external/`. |
-| Data Engineering | Full run in progress | The reviewed intake reconciled 61,319 files across 100 cameras, with 988 identical-pixel repeats excluded. The RTX 4060 benchmark processed 300 images in 13.83 seconds. Full independent inference is checkpointing; export validation and analytical rebuild follow. |
-| Data Science | Completed | Original counts are preserved after joining weather, calendar, and corroborated road classes. Matched wet/dry, window, and weekday/weekend results are reproducible through `src.traffic_insights`. |
-| BI Dashboard | Completed | Six tabs, explicit dataset selection, map-size legend, and an automated baseline/enriched/pilot smoke check. Browser and accessibility verification remain separate. |
-| Insights | Completed | The Insights tab and CLI reproduce matched results. [Analysis insights](ANALYSIS_INSIGHTS.md) contains numerical evidence and limitations. |
-| Submission package | Cannot Verify | The workspace does not verify presentation slides, video, or uploaded links. |
+| Data Engineering | Completed | All 61,319 official files across 100 cameras reconciled. Full independent inference analyzed 60,331 images, excluded 988 exact-pixel repeats, and exported 571,434 validated detections. Completed-checkpoint replay reproduced all five CSV checksums. |
+| Data Science | Completed | The independent build has 16,800 camera-hour rows, of which 10,580 are observed. All observed rows matched weather and calendar data. OSM corroborated 64 cameras and 6,792 observed rows. Enrichment preserved every input camera-hour row and count. |
+| BI Dashboard | Completed | Six tabs. Automated smoke checks covered all six saved dataset options, combined filters, and an empty period. The Streamlit health endpoint returned HTTP 200. |
+| Insights | Completed | The independent results reproduce composition, matched morning and evening, weekday and weekend, wet and dry, and road findings. See [analysis insights](ANALYSIS_INSIGHTS.md). |
+| Submission package | Pending verification | Verify the PDF slides, video, Drive permissions, myCourseVille submission, and Discord post. See [requirements](PROJECT_REQUIREMENTS.md). |
 
-The prepared baseline contains 60,147 analyzed images and 560,062 retained detections across 100 cameras. Keep it as a fallback during validation. The current feature branch passed 25 automated tests, including full-export validation and synthetic dashboard scopes. Earlier live localhost and dashboard smoke checks covered the inherited and pilot files. A fresh clone rebuilt the independent pilot from staged outputs and provider artifacts. The browser preview host was unavailable in that test, and a second physical machine has not been tested.
+The inherited baseline and its enriched copy were preserved with matching original checksums. The independent archive contains 2,976 analyzed images with zero detections. Twenty-five tests passed. The browser preview host was unavailable, so browser rendering and keyboard access remain unverified. The independent input, output, and resume commands are in the [pipeline guide](DATA_PIPELINE.md).

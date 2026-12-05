@@ -37,7 +37,8 @@ LOCATION_FIELDS = ["camera_id", "camera_name", "road", "road_source", "latitude"
 @st.cache_data(show_spinner=False)
 def load_cells(path, modified_ns):
     data = pd.read_csv(path, dtype={col: "string" for col in
-                                   ("camera_id", "date", "location_detail_en", "road_class", "osm_road_name")})
+                                   ("camera_id", "date", "location_detail_en", "road_class", "osm_road_name",
+                                    "reviewed_road_label")})
     data["weekday"] = pd.to_datetime(data["date"]).dt.day_of_week
     return data
 

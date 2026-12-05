@@ -1,6 +1,24 @@
 # Analysis insights
 
-These are audited results on inherited YOLO detections for August 25–31, 2026 (Bangkok time). The reproducible baseline file is `data/processed/traffic_analysis/camera_hour.csv.gz`. Use the four `yolo:*` columns and `summarize()` from `src/traffic_analysis.py` with equal camera-hour weighting unless stated otherwise.
+## Independent full archive
+
+The August 25–31, 2026 analysis uses independently generated YOLO26l detections from 60,331 images across 100 cameras. The 10,580 observed camera-hours include zero-detection images. Rates weight each observed camera-date-hour equally unless stated otherwise. Use the **Enriched independent full archive** dataset in the dashboard.
+
+| Question | Result and sample | Interpretation |
+| --- | --- | --- |
+| What dominates composition? | Of 571,434 detections, cars accounted for 76.89% (439,353), motorcycles 10.53% (60,149), trucks 9.29% (53,077), and buses 3.30% (18,855). The overall mean was 9.37 detections/image across observed camera-hours and 9.47 with equal image weight. | Compare sample composition with the same camera and time selection. |
+| How do morning and evening differ? | In 592 camera-date pairs with all six hours observed, the 07:00–09:59 and 16:00–18:59 windows averaged 9.71 and 10.33 total detections/image over 10,217 and 10,589 images. Motorcycles showed the opposite direction at 1.35 and 0.94 detections/image. | Compare morning and evening motorcycle visibility using matched views. |
+| How does this weekend differ? | Holding 1,243 camera-and-clock-hour pairs fixed across all seven dates, weekdays averaged 10.14 detections/image over 36,585 images and weekend days averaged 8.57 over 14,741 images. | This week contains one weekend. Repeated weeks would be needed to estimate a recurring pattern. |
+| How do dry and wet grid hours compare? | Across 1,574 camera-and-clock-hour pairs with both conditions, dry hours averaged 9.61 detections/image over 31,772 images and 60 grid hours. Wet hours (at least 0.1 mm) averaged 8.95 over 28,421 images and 51 grid hours. | A shared ERA5 grid approximates exposure. Visibility and other conditions can affect the observed difference. |
+| How do verified road classes compare? | OSM corroborated 64 cameras. Primary averaged 9.93 detections/image (38 cameras, 23,024 images), secondary 10.13 (18 cameras, 10,825 images), tertiary 9.00 (7 cameras, 4,266 images), and secondary link 7.41 (1 camera, 608 images). | These rankings summarize the sampled views, which differ in framing and visibility. |
+| Where were trucks prominent? | Among named roads with at least two cameras, Sam Sen Road had the largest truck share (18.53%, 1,219 images). Mahai Sawan Road had the largest mean of 1.80 truck detections/image (1,201 images). | The two roads each represent two cameras and are candidates for checking how camera placement affects the truck mix. |
+| Is there a financial-holiday contrast? | The Bank of Thailand calendar covered all seven dates and listed zero holidays in the capture window. | A holiday comparison requires observations on covered holidays. |
+
+Reproduce the results with `python -m src.traffic_insights --dataset data/processed/traffic_analysis/camera_hour_independent_external.csv.gz`. Add `--vehicle Motorcycle` for its matched results. For the truck rankings, use `summarize()` with `["road"]`, `["yolo:Truck"]`, and equal camera-hour weighting after limiting to roads with at least two observed cameras. The [validation notes](DATA_VALIDATION.md) describe the frozen-frame exclusions, camera-clock offsets, and model errors. Snapshot detections describe sampled views and can count the same vehicle repeatedly.
+
+## Inherited baseline
+
+The inherited results use `data/processed/traffic_analysis/camera_hour.csv.gz` and the matching enriched baseline file. They remain independently selectable for comparison.
 
 | Question | Method, evidence, and sample | Use and limitation |
 | --- | --- | --- |

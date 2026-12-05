@@ -97,7 +97,8 @@ def main():
     parser.add_argument("--vehicle", choices=[key.split(":", 1)[1] for key in YOLO_COLUMNS], action="append")
     args = parser.parse_args()
     cells = pd.read_csv(args.dataset, dtype={column: "string" for column in
-                                           ("camera_id", "location_detail_en", "road_class", "osm_road_name")})
+                                           ("camera_id", "location_detail_en", "road_class", "osm_road_name",
+                                            "reviewed_road_label")})
     types = ["yolo:" + vehicle for vehicle in args.vehicle] if args.vehicle else YOLO_COLUMNS
     print(json.dumps(findings(cells, types), indent=2, ensure_ascii=True))
 

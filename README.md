@@ -15,6 +15,8 @@ Shared instructions are in [AGENTS.md](AGENTS.md). See the [project status](docs
 
 The **Dataset** selector keeps inherited results, the independent pilot, and the independently processed full archive in separate scopes. It lists prepared and enriched artifacts available in the checkout. The inherited baseline is the default when present.
 
+Select **Enriched independent full archive** for the validated independent analysis. It includes 60,331 analyzed images and 571,434 detections from 100 cameras. The archive inventory includes 988 excluded exact-pixel repeats. See the [full-run commands](docs/DATA_PIPELINE.md#independent-full-archive) and [findings](docs/ANALYSIS_INSIGHTS.md#independent-full-archive).
+
 ## Run locally
 
 From this main project folder, use a Python 3.10+ environment with pip.

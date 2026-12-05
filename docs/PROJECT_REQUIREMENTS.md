@@ -18,4 +18,4 @@ The instructor specification is `2110403_2026s1_Project_CEDT.pdf`, pages 2–10.
 - [ ] Post the video link and brief project description in `#project-showroom` on Discord.
 - [ ] Verify both links in a signed-out browser before the deadline.
 
-Suggested demo order: show the data and provenance diagram, explain the three independent collections and the scoped YOLO pilot, demonstrate the baseline and pilot selector, then walk through the matched time and weather findings. Reserve time for coverage and limitations. [Architecture](ARCHITECTURE.md) · [Verified findings](ANALYSIS_INSIGHTS.md)
+Show the data and provenance diagram, explain the three independent collections and the independently processed archive, and demonstrate the enriched independent dataset. Walk through the matched time and weather findings and the distinction between repeated frames, zero detections, and missing observations. [Architecture](ARCHITECTURE.md) · [Verified findings](ANALYSIS_INSIGHTS.md)

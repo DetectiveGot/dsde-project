@@ -1,19 +1,19 @@
 camera_id,road,evidence
-11,Ratchawithi Road,Thai and English camera location name the road; OSM spelling variant
+11,Ratchawithi Road,Thai and English camera location name the road with an alternate spelling in OSM
 18,Thahan Road,Thai camera location identifies the Thahan side of Saphan Daeng
-75,Naradhiwas Rajanagarindra Road,Thai camera location identifies the Naradhiwas side; English names the road
+75,Naradhiwas Rajanagarindra Road,Thai camera location identifies the Naradhiwas side and English names the road
 118,Sutthisan Winitchai Road,Thai camera location identifies the Sutthisan side
 119,Ratchadaphisek Road,Thai camera location identifies the Ratchada side
 120,Sutthisan Winitchai Road,Thai camera location identifies the Sutthisan side
-126,Ratchadaphisek Road,Thai location names the footbridge at Soi Ratchadaphisek 30; view approaches from Ratchayothin
-127,Ratchadaphisek Road,Thai location names the footbridge at Soi Ratchadaphisek 30; view approaches from Ratchada-Lat Phrao
-150,Rama VI Road,English camera location names Rama 6 Road; OSM Roman numeral variant
-188,Rama III Road,Thai and English camera location identify Rama 3; OSM Roman numeral variant
-194,Sathon Tai Road,English camera location identifies South Sathorn Road; OSM Thai transliteration
-196,Naradhiwas Rajanagarindra Road,Thai and English camera location identify Narathiwas Road; OSM full name
-206,Naradhiwas Rajanagarindra Road,Thai and English camera location identify Narathiwas Road; OSM full name
-230,Rama V Road,Thai and English camera location identify Rama 5; OSM Roman numeral variant
-233,Rama V Road,English camera location names Rama 5 Road; OSM Roman numeral variant
-529,Phutthamonthon Sai 2 Road,Thai location and inbound direction both name the road; English location conflicts
-572,Borommaratchachonnani Road,Thai location names the elevated parallel road; English location conflicts
+126,Ratchadaphisek Road,Thai location names the footbridge at Soi Ratchadaphisek 30 and the view approaches from Ratchayothin
+127,Ratchadaphisek Road,Thai location names the footbridge at Soi Ratchadaphisek 30 and the view approaches from Ratchada-Lat Phrao
+150,Rama VI Road,English camera location names Rama 6 Road and OSM uses the Roman numeral
+188,Rama III Road,Thai and English camera location identify Rama 3 and OSM uses the Roman numeral
+194,Sathon Tai Road,English camera location identifies South Sathorn Road and OSM uses the Thai transliteration
+196,Naradhiwas Rajanagarindra Road,Thai and English camera location identify Narathiwas Road and OSM provides the full name
+206,Naradhiwas Rajanagarindra Road,Thai and English camera location identify Narathiwas Road and OSM provides the full name
+230,Rama V Road,Thai and English camera location identify Rama 5 and OSM uses the Roman numeral
+233,Rama V Road,English camera location names Rama 5 Road and OSM uses the Roman numeral
+529,Phutthamonthon Sai 2 Road,Thai location and inbound direction both name the road. The English location conflicts.
+572,Borommaratchachonnani Road,Thai location names the elevated parallel road. The English location conflicts.
 1112,Vibhavadi Rangsit Road,Thai camera location identifies the Vibhavadi Rangsit approach to Sutthisan
