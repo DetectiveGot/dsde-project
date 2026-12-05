@@ -46,7 +46,7 @@ The runner verifies the checkpoint against `models/yolo26l.provenance.json`, inv
 
 Run the same pipeline command again after an interruption. `data/interim/pipeline/` holds the inventory, SQLite inference checkpoint, provider responses, and validation receipt. Completed images and verified provider responses are reused, and recorded inference errors are retried. Keep inputs and inference settings consistent when resuming. To start separately, pass `--work-dir data/interim/pipeline-new`. The runner publishes the independent dashboard files after validating the run and enrichment. See [pipeline details](docs/DATA_PIPELINE.md).
 
-Run these commands in a standalone checkout. If you already ran `uv init` and created a `pyproject.toml` for this directory, add `managed = false` under `[tool.uv]` so `uv run` uses the environment installed by the requirements command. [uv project settings](https://docs.astral.sh/uv/reference/settings/#managed)
+Run these commands in a standalone checkout. If you already ran `uv init` and your `pyproject.toml` still has an empty dependency list, add `managed = false` under `[tool.uv]` so `uv run` uses the environment installed by the requirements command. [uv project settings](https://docs.astral.sh/uv/reference/settings/#managed)
 
 ### Reuse a prepared dataset
 

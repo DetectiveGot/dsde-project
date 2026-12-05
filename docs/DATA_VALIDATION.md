@@ -6,6 +6,8 @@ On December 5, 2026, the exact four README commands worked in an isolated Window
 
 The 30-test suite passed, including batch rollback, inventory checkpoint reuse, and provider recovery. Streamlit's health endpoint returned HTTP 200 and AppTest rendered both datasets, defaulting to the enriched independent one. Dependency resolution also passed for Apple Silicon macOS and x86-64 Linux. Runtime verification used Windows.
 
+The separate clean full-archive run also completed on December 5. Restarting after an interruption restored 1,554 checkpointed captures. The final run reconciled all 61,319 files, excluded 988 repeat frames, and validated 571,434 detections from 60,331 analyzed images. It collected all three provider responses live and generated 16,800 camera-hour rows. Weather and calendar matched all 10,580 observed rows, and 64 cameras had corroborated road metadata. Both published dashboard CSVs matched the original full-run SHA-256 digests. The main workspace opened these files through Streamlit and returned HTTP 200. AppTest verified the 60,331-image and 571,434-detection totals on the default enriched scope.
+
 
 - The first independent inventory decoded all 61,319 files and reconciled all 100 metadata counts. The reviewed inventory added decoded-pixel checks and identified 988 repeated captures across the 100 cameras. It retained 60,331 files, including nine below grayscale mean luminance 35. Exact equality does not detect near-identical re-encodes, slowly updating cameras, or blurred images.
 

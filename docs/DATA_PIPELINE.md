@@ -62,10 +62,11 @@ Use the prepared baseline checksum `d44b0046f41d88abfc7ea48d9c5bd7880e8b8df311a0
 
 | Independent artifact | SHA-256 |
 | --- | --- |
-| Reviewed `manifest.csv` | `d0d14233fdf3dc611745053a995a00b0704a81ffbd237ea1225deeaed40e2c8e` |
+| Original reviewed `manifest.csv` | `d0d14233fdf3dc611745053a995a00b0704a81ffbd237ea1225deeaed40e2c8e` |
+| Clean runner `manifest.csv` | `3e15c8b27474cc599113462ad8326d7ea4d1aa33be8e8f43f62da9b144e8b073` |
 | `camera_hour_independent.csv.gz` | `71ab1e30debaf32916a5217fa34396b355e2007194d252190329a543e0c71ef3` |
 | `camera_hour_independent_external.csv.gz` | `dd54b1095dc6a9fa6e5eac1e24d49c504111e77183665791bdd3915ab89a1bbe` |
 
 The full run's `first-invocation.json` preserves the initial elapsed time locally. A completed-checkpoint replay found all 61,319 terminal statuses in 0.23 seconds before export and produced the same five CSV checksums.
 
-The clean clone verified aggregation, enrichment and dashboard rendering through Streamlit's automated interface. Tested runtime versions included Python 3.12.15 with Pandas 3.0.6 for intake/inference and Streamlit 1.68.0, Altair 6.3.0, PyDeck 0.9.3 and Pandas 3.1.2 for dashboard checks. The same-host clone reused known Python environments.
+The clean runner on Python 3.12.16 started with the 61,319 official files, official metadata, and pinned model. It resumed after an interruption, collected new provider responses, and reproduced both dashboard file digests above. Streamlit 1.68.0 served the resulting artifacts and AppTest verified both independent scopes. See [clean runner validation](DATA_VALIDATION.md#clean-runner-verification).
