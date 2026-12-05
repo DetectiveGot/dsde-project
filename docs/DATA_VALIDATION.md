@@ -34,8 +34,8 @@ Download a fresh COCO template from the dashboard or use the CLI below. Keep eac
 
 ```powershell
 New-Item -ItemType Directory -Force -Path data/annotations
-uv run --no-project python -m src.model_evaluation --export-template data/annotations/cctv-ground-truth-template.json
-uv run --no-project python -m src.model_evaluation --annotations data/annotations/ground_truth.json
+uv run python -m src.model_evaluation --export-template data/annotations/cctv-ground-truth-template.json
+uv run python -m src.model_evaluation --annotations data/annotations/ground_truth.json
 ```
 
 Precision, recall, and F1 use one-to-one, class-aware IoU matching at 0.50 and confidence at least 0.15. COCO AP uses its standard score-ranked evaluation at IoU 0.50 and 0.50–0.95 with the 100-detection limit. Classes without ground truth have undefined AP. The confusion matrix matches boxes by overlap across classes and includes a background category for unmatched boxes. False-positive and false-negative rows link back to sample images. Because the input detections were saved after filtering, these measurements describe that saved detector output and cannot recover predictions below its original cutoff. [COCO evaluation implementation](https://github.com/ppwwyyxx/cocoapi)

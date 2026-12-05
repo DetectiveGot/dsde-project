@@ -16,6 +16,8 @@ The Model Evaluation tab contains a 161-image sample. The root `BKK_CCTV/` is a 
 
 The course refactor starts from tested baseline `a74609d`. For the walkthrough, follow the [source map](ARCHITECTURE.md#course-source-map) and use the [updated stage commands](DATA_PIPELINE.md#source-and-csv-compatibility-commands). The production files remained byte-identical. The isolated 12-image run and resume produced 141 detections and 96 Gold camera-hours, with all five inference CSV digests matching the pre-refactor fixture. [Refactor verification](DATA_VALIDATION.md#course-refactor-verification)
 
+The uv project starts from package setup commit `14bc525`. Use `uv sync` at the repository root and launch the pipeline or dashboard with `uv run`. The Windows x64 lock uses the pinned CUDA wheels. Linux x64 and Apple Silicon dependency selection was dry-run checked. Requirements files remain available for a separate environment. [Setup instructions](../README.md#run-locally)
+
 For a fresh checkout, use SHA-256-capable Git with the authorized dsde-project repository. The existing SHA-1 workspace publishes through a SHA-256 checkout of the same verified remote. Compare trees and check upstream ancestry before pushing fast-forwards. GitHub's default branch is `main`.
 
 The December 6 submission checklist remains open for the presentation PDF, video, Google Drive permissions, myCourseVille link, Discord post, and signed-out verification. See [requirements](PROJECT_REQUIREMENTS.md).

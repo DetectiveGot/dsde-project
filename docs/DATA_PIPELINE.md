@@ -2,13 +2,12 @@
 
 ## One-command independent build
 
-Use the requirements-based uv environment from the repository root. The `--no-project` flag leaves any separate local uv project configuration out of this workflow.
+Run these commands from the repository root. uv installs the project's dependencies using `pyproject.toml` and `uv.lock`.
 
 ```powershell
-uv venv
-uv pip install -r requirements-pipeline.txt
-uv run --no-project python run_pipeline.py
-uv run --no-project streamlit run traffic_dashboard.py
+uv sync
+uv run run_pipeline.py
+uv run streamlit run traffic_dashboard.py
 ```
 
 The runner expects `data/raw/cctv_info.csv`, `data/raw/cctv_images/`, and `models/yolo26l.pt`. It prepares and validates the archive and provider responses before committing the DuckLake layers. The dashboard reads `cctv.gold.camera_hour` by default. The prior prepared CSVs stay available in the dataset selector.
@@ -18,18 +17,18 @@ The default state directory is `data/interim/pipeline/`. The runner saves input 
 The catalog is `data/lakehouse/catalog.ducklake`, with Parquet data under `data/lakehouse/parquet/`. To import a completed run, pass its directory with `--prepared-dir`. It must include `inputs.json`, `inventory/`, `inference/`, and verified snapshots under `external/`. The runner checks the supplied input fingerprint and output digests before reusing the saved detections. It reads the prepared directory in place. Use `--lake-dir` for a separate catalog and set `CCTV_LAKE_DIR` to that directory when starting Streamlit.
 
 ```powershell
-uv run --no-project python run_pipeline.py --prepared-dir data/interim/pipeline
-uv run --no-project python -m src.data_engineering history
-uv run --no-project python -m src.data_engineering quality
-uv run --no-project python -m src.model_evaluation
-uv run --no-project python -m src.data_engineering relationships
+uv run python run_pipeline.py --prepared-dir data/interim/pipeline
+uv run python -m src.data_engineering history
+uv run python -m src.data_engineering quality
+uv run python -m src.model_evaluation
+uv run python -m src.data_engineering relationships
 ```
 
 Source identity is the logical source name plus the file's SHA-256. Bronze retains prior revisions and uses an active source map. Silver and Gold reuse their completed fingerprints when upstream data is unchanged. A provider failure leaves the inference checkpoint ready for retry. Keep the catalogue and its Parquet directory together, and close the dashboard before moving or copying them.
 
 ## Source and CSV compatibility commands
 
-These entry points run in the same installed environment. Prefix each Python command with `uv run --no-project`.
+These entry points run in the same installed environment. Prefix each Python command with `uv run`.
 
 Run `python -m src.vehicle_detection --help`, `python -m src.data_engineering --help`, or `python -m src.data_analysis --help` for subcommands. Add `--help` after a subcommand to see its options. See the [course source map](ARCHITECTURE.md#course-source-map) for responsibilities and outputs.
 
@@ -57,10 +56,10 @@ The baseline build never opens the images to run YOLO. The `--source-dir` option
 With Python 3.12 on Windows x64, the pipeline requirements install the pinned PyTorch and TorchVision CUDA 12.8 wheels. A compatible NVIDIA driver enables GPU inference. The [PyTorch version matrix](https://pytorch.org/get-started/previous-versions/) lists other builds.
 
 ```powershell
-uv run --no-project python -c "import torch; print(torch.__version__, torch.cuda.is_available())"
-uv run --no-project python -m src.vehicle_detection inventory --output-dir data/interim/inventory-reviewed --workers 8
-uv run --no-project python -m src.vehicle_detection infer --inventory-dir data/interim/inventory-reviewed --pilot-per-camera 3 --device 0 --batch 8 --half --output-dir data/interim/runs/yolo26l-gpu-check
-uv run --no-project python -m src.vehicle_detection infer --inventory-dir data/interim/inventory-reviewed --full --device 0 --batch 8 --half --output-dir data/interim/runs/yolo26l-full-01
+uv run python -c "import torch; print(torch.__version__, torch.cuda.is_available())"
+uv run python -m src.vehicle_detection inventory --output-dir data/interim/inventory-reviewed --workers 8
+uv run python -m src.vehicle_detection infer --inventory-dir data/interim/inventory-reviewed --pilot-per-camera 3 --device 0 --batch 8 --half --output-dir data/interim/runs/yolo26l-gpu-check
+uv run python -m src.vehicle_detection infer --inventory-dir data/interim/inventory-reviewed --full --device 0 --batch 8 --half --output-dir data/interim/runs/yolo26l-full-01
 ```
 
 The inventory maintains raw-file and decoded RGB checksums. Within each camera it retains the first usable copy of a pixel-identical frame by archive timestamp. Later copies remain in the inventory and acquire a rejection reason and a link to the retained capture. Low luminance alone does not exclude a decodable image.
@@ -70,12 +69,12 @@ Repeat the full command with the same settings and output directory to resume. S
 Proceed with the camera-hour build after the full validation command succeeds. Collect or transfer the three verified provider snapshots before enrichment. Use the same reviewed road assignments for aggregation and enrichment.
 
 ```powershell
-uv run --no-project python -m src.vehicle_detection validate --inventory-dir data/interim/inventory-reviewed --run-dir data/interim/runs/yolo26l-full-01
-uv run --no-project python -m src.data_analysis camera-hours --run-dir data/interim/runs/yolo26l-full-01 --images-dir data/raw/cctv_images --roads docs/reviewed_roads.csv --output data/processed/traffic_analysis/camera_hour_independent.csv.gz
-uv run --no-project python -m src.data_engineering enrich-csv --input data/processed/traffic_analysis/camera_hour_independent.csv.gz --inventory-dir data/interim/inventory-reviewed --roads docs/reviewed_roads.csv --output data/processed/traffic_analysis/camera_hour_independent_external.csv.gz
-uv run --no-project python -m src.data_analysis insights --dataset data/processed/traffic_analysis/camera_hour_independent_external.csv.gz
-uv run --no-project python -m unittest discover -s tests -v
-uv run --no-project streamlit run traffic_dashboard.py
+uv run python -m src.vehicle_detection validate --inventory-dir data/interim/inventory-reviewed --run-dir data/interim/runs/yolo26l-full-01
+uv run python -m src.data_analysis camera-hours --run-dir data/interim/runs/yolo26l-full-01 --images-dir data/raw/cctv_images --roads docs/reviewed_roads.csv --output data/processed/traffic_analysis/camera_hour_independent.csv.gz
+uv run python -m src.data_engineering enrich-csv --input data/processed/traffic_analysis/camera_hour_independent.csv.gz --inventory-dir data/interim/inventory-reviewed --roads docs/reviewed_roads.csv --output data/processed/traffic_analysis/camera_hour_independent_external.csv.gz
+uv run python -m src.data_analysis insights --dataset data/processed/traffic_analysis/camera_hour_independent_external.csv.gz
+uv run python -m unittest discover -s tests -v
+uv run streamlit run traffic_dashboard.py
 ```
 
 ## Package verification

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a locked uv project setup with Windows x64 CUDA wheels and standard PyTorch sources on other platforms.
+
 - Organized the source into the six course topics and grouped pipeline stage commands under the corresponding modules.
 
 - Audited the read-only BKK_CCTV reference, verified its crop label provenance, and added hash-bound full-frame review and coverage reporting to model evaluation.
