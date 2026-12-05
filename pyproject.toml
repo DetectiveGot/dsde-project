@@ -1,0 +1,39 @@
+[project]
+name = "project"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Paphangkon", email = "paphangkon009@gmail.com" }
+]
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "altair>=5.5,<7",
+    "duckdb==1.5.6",
+    "numpy>=1.26,<3",
+    "pandas>=2.2,<4",
+    "pillow>=11,<14",
+    "pyarrow>=18,<27",
+    "pycocotools==2.0.11",
+    "pydeck>=0.9,<1",
+    "pyducklake==1.0.19",
+    "pypdf>=6,<7",
+    "streamlit>=1.51,<2",
+    "torch==2.9.1 ; python_full_version != '3.12.*' or platform_machine != 'AMD64' or sys_platform != 'win32'",
+    "torch ; python_full_version == '3.12.*' and platform_machine == 'AMD64' and sys_platform == 'win32'",
+    "torchvision==0.24.1 ; python_full_version != '3.12.*' or platform_machine != 'AMD64' or sys_platform != 'win32'",
+    "torchvision ; python_full_version == '3.12.*' and platform_machine == 'AMD64' and sys_platform == 'win32'",
+    "tzdata>=2026.6",
+    "ultralytics==8.4.216",
+]
+
+[project.scripts]
+project = "project:main"
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+torch = { url = "https://download-r2.pytorch.org/whl/cu128/torch-2.9.1%2Bcu128-cp312-cp312-win_amd64.whl" }
+torchvision = { url = "https://download-r2.pytorch.org/whl/cu128/torchvision-0.24.1%2Bcu128-cp312-cp312-win_amd64.whl" }
