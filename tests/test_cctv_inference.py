@@ -7,10 +7,11 @@ import unittest
 
 import pandas as pd
 
-from src.cctv_inference import clean_boxes, detect_batch, export_run, open_run, write_result
-from src.cctv_ingest import file_digest, write_json
-from src.traffic_analysis import detection_images, validate_run, write_gzip_csv
-from src.validate_inference import validate_full_run
+from src._common import file_digest, write_json
+from src.data_analysis import detection_images, write_gzip_csv
+from src.vehicle_detection import (
+    clean_boxes, detect_batch, export_run, open_run, validate_full_run, validate_run, write_result,
+)
 
 
 class InferenceOutputTest(unittest.TestCase):

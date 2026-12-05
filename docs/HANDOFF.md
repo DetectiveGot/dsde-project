@@ -14,6 +14,8 @@ The previous runner produced the independent CSVs in local commit `5049af6`. The
 
 The Model Evaluation tab contains a 161-image sample. The root `BKK_CCTV/` is a read-only reference excluded from Git. The [reference audit](BKK_CCTV_REFERENCE_AUDIT.md) documents the 400 completed crop labels, detector box provenance, and fixed-test evidence gaps. Snapshot 14 refreshed evaluation and quality tables while preserving the independent detection and camera-hour files. Use the exported `data/annotations/cctv-ground-truth-template.json` for full-frame review. Save the completed COCO annotations outside Git in `data/annotations/ground_truth.json` and run the evaluator after review. The real catalog remains **Not Evaluated**.
 
+The course refactor starts from tested baseline `a74609d`. For the walkthrough, follow the [source map](ARCHITECTURE.md#course-source-map) and use the [updated stage commands](DATA_PIPELINE.md#source-and-csv-compatibility-commands). The production files remained byte-identical. The isolated 12-image run and resume produced 141 detections and 96 Gold camera-hours, with all five inference CSV digests matching the pre-refactor fixture. [Refactor verification](DATA_VALIDATION.md#course-refactor-verification)
+
 For a fresh checkout, use SHA-256-capable Git with the authorized dsde-project repository. The existing SHA-1 workspace publishes through a SHA-256 checkout of the same verified remote. Compare trees and check upstream ancestry before pushing fast-forwards. GitHub's default branch is `main`.
 
 The December 6 submission checklist remains open for the presentation PDF, video, Google Drive permissions, myCourseVille link, Discord post, and signed-out verification. See [requirements](PROJECT_REQUIREMENTS.md).

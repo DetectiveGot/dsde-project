@@ -12,8 +12,8 @@ from pathlib import Path
 import numpy as np
 import pyarrow as pa
 
-from src.cctv_ingest import ROOT
-from src.lakehouse import LAKE_DIR, commit, open_lake, replace, save_stage, signature, stage_is_current
+from src._common import ROOT
+from src.data_engineering import LAKE_DIR, commit, open_lake, replace, save_stage, signature, stage_is_current
 
 
 ANNOTATIONS = ROOT / "data/annotations/ground_truth.json"
@@ -272,7 +272,7 @@ def main():
     parser.add_argument("--annotations", type=Path, default=ANNOTATIONS)
     parser.add_argument("--export-template", type=Path)
     args = parser.parse_args()
-    from src.data_quality import build as build_quality
+    from src.data_engineering import build_quality
 
     with open_lake(args.lake_dir) as lake:
         build(lake, args.annotations)

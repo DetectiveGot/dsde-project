@@ -2,7 +2,7 @@ from datetime import date
 import json
 import unittest
 
-from src.collect_external import WEATHER_UNITS, parse_calendar, road_records, weather_records
+from src.data_extraction import WEATHER_UNITS, parse_calendar, road_records, weather_records
 
 
 class CollectionValidationTest(unittest.TestCase):

@@ -19,10 +19,10 @@ The catalog is `data/lakehouse/catalog.ducklake`, with Parquet data under `data/
 
 ```powershell
 uv run --no-project python run_pipeline.py --prepared-dir data/interim/pipeline
-uv run --no-project python -m src.lakehouse
-uv run --no-project python -m src.data_quality
+uv run --no-project python -m src.data_engineering history
+uv run --no-project python -m src.data_engineering quality
 uv run --no-project python -m src.model_evaluation
-uv run --no-project python -m src.relationship_analysis
+uv run --no-project python -m src.data_engineering relationships
 ```
 
 Source identity is the logical source name plus the file's SHA-256. Bronze retains prior revisions and uses an active source map. Silver and Gold reuse their completed fingerprints when upstream data is unchanged. A provider failure leaves the inference checkpoint ready for retry. Keep the catalogue and its Parquet directory together, and close the dashboard before moving or copying them.
@@ -31,12 +31,14 @@ Source identity is the logical source name plus the file's SHA-256. Bronze retai
 
 These entry points run in the same installed environment. Prefix each Python command with `uv run --no-project`.
 
+Run `python -m src.vehicle_detection --help`, `python -m src.data_engineering --help`, or `python -m src.data_analysis --help` for subcommands. Add `--help` after a subcommand to see its options. See the [course source map](ARCHITECTURE.md#course-source-map) for responsibilities and outputs.
+
 | Stage | Input and output | Current command or gap |
 | --- | --- | --- |
-| Official intake | `data/raw/cctv_info.csv` and `data/raw/cctv_images/` → `data/interim/inventory/{manifest.csv,cameras_clean.csv,archive_camera_counts.csv,inventory.json}` | `python -m src.cctv_ingest --workers 6`. Use `--camera` and `--per-camera` with a separate `--output-dir` for pilot scope. |
-| Detection and cleaning | Images and checksum-pinned model → `image_results.csv`, `image_counts.csv`, `detections.csv`, `rejected_images.csv`, and run provenance | `python -m src.cctv_inference` with a scoped pilot or explicit `--full`. Defaults keep finite coarse vehicle boxes, clip to image bounds, and reject degenerate or low-confidence boxes. |
-| External collection and integration | Verified provider responses → `data/external/` raw responses, normalized tables and provenance | `python -m src.collect_external`, then `python -m src.enrich_traffic --output data/processed/traffic_analysis/camera_hour_external.csv.gz`. |
-| Camera-hour analysis | Counts, boxes, labels, rejections and cleaned cameras → `data/processed/traffic_analysis/camera_hour.csv.gz` | `python src/traffic_analysis.py --source-dir path/to/validated-export --images-dir data/raw/cctv_images` |
+| Official intake | `data/raw/cctv_info.csv` and `data/raw/cctv_images/` → `data/interim/inventory/{manifest.csv,cameras_clean.csv,archive_camera_counts.csv,inventory.json}` | `python -m src.vehicle_detection inventory --workers 6`. Use `--camera` and `--per-camera` with a separate `--output-dir` for pilot scope. |
+| Detection and cleaning | Images and checksum-pinned model → `image_results.csv`, `image_counts.csv`, `detections.csv`, `rejected_images.csv`, and run provenance | `python -m src.vehicle_detection infer` with a scoped pilot or explicit `--full`. Defaults keep finite coarse vehicle boxes, clip to image bounds, and reject degenerate or low-confidence boxes. |
+| External collection and integration | Verified provider responses → `data/external/` raw responses, normalized tables and provenance | `python -m src.data_extraction`, then `python -m src.data_engineering enrich-csv --output data/processed/traffic_analysis/camera_hour_external.csv.gz`. |
+| Camera-hour analysis | Counts, boxes, labels, rejections and cleaned cameras → `data/processed/traffic_analysis/camera_hour.csv.gz` | `python -m src.data_analysis camera-hours --source-dir path/to/validated-export --images-dir data/raw/cctv_images` |
 | Dashboard and results | Prepared camera-hour file → charts, sample coverage, and CSV breakdown | `python -m streamlit run traffic_dashboard.py` |
 
 The baseline build never opens the images to run YOLO. The `--source-dir` option must point to the validated exports when `other/BKK_CCTV` is absent. Use `--output` to build comparison datasets without overwriting the baseline. The [validation guide](DATA_VALIDATION.md) explains how to interpret coverage.
@@ -45,10 +47,10 @@ The baseline build never opens the images to run YOLO. The `--source-dir` option
 
 1. Complete the uv setup above. The inference CLI defaults to CPU even if the environment has CUDA wheels. Copy the SHA-256-verified [official model asset](https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26l.pt) to `models/yolo26l.pt`.
 2. The recorded CPU pilot used the original byte-checksum inventory in `data/interim/inventory/`. Use the reviewed inventory below for new runs. Its additional pixel check may reject pilot captures that the original accepted.
-3. For the documented sample use `python -m src.cctv_inference --camera 277 --camera 126 --camera 112 --camera 150 --camera 206 --camera 939 --pilot-per-camera 6 --low-light-extra 4 --output-dir data/interim/runs/yolo26l-pilot-01`.
-4. Run `python -m src.review_pilot --run-dir data/interim/runs/yolo26l-pilot-01`. Supply `--legacy-counts` optionally to compare image-level counts with the matched legacy manifest.
-5. Run `python -m src.traffic_analysis --run-dir data/interim/runs/yolo26l-pilot-01 --output data/interim/pilot/camera_hour.csv.gz`. Pilot data cannot overwrite the saved baseline or use full-archive image coverage.
-6. For an enriched pilot run `python -m src.enrich_traffic --input data/interim/pilot/camera_hour.csv.gz --output data/interim/pilot/camera_hour_external.csv.gz`. The original inference and camera-hour artifacts remain separate. Generate findings with `python -m src.traffic_insights --dataset data/interim/pilot/camera_hour_external.csv.gz`.
+3. For the documented sample use `python -m src.vehicle_detection infer --camera 277 --camera 126 --camera 112 --camera 150 --camera 206 --camera 939 --pilot-per-camera 6 --low-light-extra 4 --output-dir data/interim/runs/yolo26l-pilot-01`.
+4. Run `python -m src.vehicle_detection review --run-dir data/interim/runs/yolo26l-pilot-01`. Supply `--legacy-counts` optionally to compare image-level counts with the matched legacy manifest.
+5. Run `python -m src.data_analysis camera-hours --run-dir data/interim/runs/yolo26l-pilot-01 --output data/interim/pilot/camera_hour.csv.gz`. Pilot data cannot overwrite the saved baseline or use full-archive image coverage.
+6. For an enriched pilot run `python -m src.data_engineering enrich-csv --input data/interim/pilot/camera_hour.csv.gz --output data/interim/pilot/camera_hour_external.csv.gz`. The original inference and camera-hour artifacts remain separate. Generate findings with `python -m src.data_analysis insights --dataset data/interim/pilot/camera_hour_external.csv.gz`.
 
 ## Independent full archive
 
@@ -56,9 +58,9 @@ With Python 3.12 on Windows x64, the pipeline requirements install the pinned Py
 
 ```powershell
 uv run --no-project python -c "import torch; print(torch.__version__, torch.cuda.is_available())"
-uv run --no-project python -m src.cctv_ingest --output-dir data/interim/inventory-reviewed --workers 8
-uv run --no-project python -m src.cctv_inference --inventory-dir data/interim/inventory-reviewed --pilot-per-camera 3 --device 0 --batch 8 --half --output-dir data/interim/runs/yolo26l-gpu-check
-uv run --no-project python -m src.cctv_inference --inventory-dir data/interim/inventory-reviewed --full --device 0 --batch 8 --half --output-dir data/interim/runs/yolo26l-full-01
+uv run --no-project python -m src.vehicle_detection inventory --output-dir data/interim/inventory-reviewed --workers 8
+uv run --no-project python -m src.vehicle_detection infer --inventory-dir data/interim/inventory-reviewed --pilot-per-camera 3 --device 0 --batch 8 --half --output-dir data/interim/runs/yolo26l-gpu-check
+uv run --no-project python -m src.vehicle_detection infer --inventory-dir data/interim/inventory-reviewed --full --device 0 --batch 8 --half --output-dir data/interim/runs/yolo26l-full-01
 ```
 
 The inventory maintains raw-file and decoded RGB checksums. Within each camera it retains the first usable copy of a pixel-identical frame by archive timestamp. Later copies remain in the inventory and acquire a rejection reason and a link to the retained capture. Low luminance alone does not exclude a decodable image.
@@ -68,10 +70,10 @@ Repeat the full command with the same settings and output directory to resume. S
 Proceed with the camera-hour build after the full validation command succeeds. Collect or transfer the three verified provider snapshots before enrichment. Use the same reviewed road assignments for aggregation and enrichment.
 
 ```powershell
-uv run --no-project python -m src.validate_inference --inventory-dir data/interim/inventory-reviewed --run-dir data/interim/runs/yolo26l-full-01
-uv run --no-project python -m src.traffic_analysis --run-dir data/interim/runs/yolo26l-full-01 --images-dir data/raw/cctv_images --roads docs/reviewed_roads.csv --output data/processed/traffic_analysis/camera_hour_independent.csv.gz
-uv run --no-project python -m src.enrich_traffic --input data/processed/traffic_analysis/camera_hour_independent.csv.gz --inventory-dir data/interim/inventory-reviewed --roads docs/reviewed_roads.csv --output data/processed/traffic_analysis/camera_hour_independent_external.csv.gz
-uv run --no-project python -m src.traffic_insights --dataset data/processed/traffic_analysis/camera_hour_independent_external.csv.gz
+uv run --no-project python -m src.vehicle_detection validate --inventory-dir data/interim/inventory-reviewed --run-dir data/interim/runs/yolo26l-full-01
+uv run --no-project python -m src.data_analysis camera-hours --run-dir data/interim/runs/yolo26l-full-01 --images-dir data/raw/cctv_images --roads docs/reviewed_roads.csv --output data/processed/traffic_analysis/camera_hour_independent.csv.gz
+uv run --no-project python -m src.data_engineering enrich-csv --input data/processed/traffic_analysis/camera_hour_independent.csv.gz --inventory-dir data/interim/inventory-reviewed --roads docs/reviewed_roads.csv --output data/processed/traffic_analysis/camera_hour_independent_external.csv.gz
+uv run --no-project python -m src.data_analysis insights --dataset data/processed/traffic_analysis/camera_hour_independent_external.csv.gz
 uv run --no-project python -m unittest discover -s tests -v
 uv run --no-project streamlit run traffic_dashboard.py
 ```

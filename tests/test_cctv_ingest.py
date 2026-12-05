@@ -6,7 +6,8 @@ import pandas as pd
 from PIL import Image
 from PIL.PngImagePlugin import PngInfo
 
-from src.cctv_ingest import build_inventory, capture_time, official_cameras
+from src.data_extraction import official_cameras
+from src.vehicle_detection import build_inventory, capture_time
 
 
 class CCTVIngestTest(unittest.TestCase):

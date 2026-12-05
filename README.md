@@ -4,6 +4,8 @@ The dashboard explores vehicle detections in CCTV snapshots across Bangkok. All 
 
 Shared instructions are in [AGENTS.md](AGENTS.md). See the [project status](docs/PROJECT_STATUS.md), [architecture](docs/ARCHITECTURE.md), [pipeline](docs/DATA_PIPELINE.md), [sources](docs/DATA_SOURCES.md), and [handoff](docs/HANDOFF.md) for implementation and provenance.
 
+The source is organized by course topic. Start with the [source map](docs/ARCHITECTURE.md#course-source-map) for the responsibility and output of each module.
+
 | Dashboard section | What it shows |
 | --- | --- |
 | Overview | Vehicle detections, cameras with observations, analyzed images, average detections per image, and overall composition. |
@@ -48,7 +50,7 @@ PyDuckLake manages the persistent `data/lakehouse/catalog.ducklake`. DuckDB SQL 
 
 Run the same command again after an interruption. `data/interim/pipeline/` holds the inventory, SQLite inference checkpoint, provider responses, and validation receipt. Completed images and verified provider responses are reused. To start separately, pass `--work-dir data/interim/pipeline-new`. Keep inputs and model settings consistent when resuming.
 
-Use the requirements-based setup above. The `--no-project` flag runs against the environment installed by `uv pip` and keeps local project metadata from synchronizing a different environment. See the [pipeline commands and reuse options](docs/DATA_PIPELINE.md).
+This checkout uses `.python-version` and the requirements files. The `--no-project` flag uses the environment installed by `uv pip` even when a parent folder has its own uv project. In a standalone checkout, uv may report that no project was found and still run the command. [Pipeline commands and reuse options](docs/DATA_PIPELINE.md)
 
 If this checkout already has a managed `.venv`, use a separate environment from PowerShell.
 
@@ -70,7 +72,7 @@ When an authorized prepared dataset is already available, install `requirements-
 The prepared dashboard dataset is at `data/processed/traffic_analysis/camera_hour.csv.gz`. Running the dashboard only requires this prepared file. To rebuild it when the source exports are available, pass their location and optionally the raw archive directory.
 
 ```powershell
-uv run --no-project python src/traffic_analysis.py --source-dir path/to/validated-export --images-dir data/raw/cctv_images
+uv run --no-project python -m src.data_analysis camera-hours --source-dir path/to/validated-export --images-dir data/raw/cctv_images
 ```
 
 Omit `--images-dir` if you only have the CSV exports. This retains the processed-image counts and known rejection counts, with archive totals blank. `--images-dir` accepts the directory containing the camera-ID folders. The legacy build reads filenames for coverage. Supply `--source-dir` if the default `other/BKK_CCTV` is unavailable. The independent inference workflow and collection status are tracked in the [pipeline](docs/DATA_PIPELINE.md).

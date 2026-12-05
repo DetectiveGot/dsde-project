@@ -1,5 +1,13 @@
 # Data validation
 
+## Course refactor verification
+
+On December 5, 2026, the production catalog and all 54 Parquet files retained their SHA-256 hashes. The before-and-after read-only comparison matched all 47 table counts, the 16,800 Gold camera-hours, 60,331 analyzed images, 571,434 detections, 2,976 zero-detection images, and 10,580 observed camera-hours. The saved composition, Pearson and Spearman matrix, weather and weekday comparisons, model status, and prepared dashboard files matched. The 1,286-file reference fingerprint also matched. Model evaluation retained **Not Evaluated** with zero reviewed images. Production inference and model scoring were not rerun.
+
+Two isolated Windows checkouts used the same 12 captures from four cameras, the pinned model, and metadata with fixture image counts. The documented uv setup installed both environments. Both runs completed CUDA inference, collected live Overpass, Open-Meteo, and Bank of Thailand responses, and produced 141 detections and 96 Gold camera-hours. All five inference export digests, all 47 table counts, and the checked analytical results matched. Replay reused the inventory, inference, and provider records and stayed at snapshot 8. The renamed validation, camera-hour CSV, enrichment, and insights commands ran on the fixture.
+
+All 35 tests passed. Streamlit returned HTTP 200 from its local health endpoint. AppTest matched the production dashboard's ten tabs, default controls, displayed metrics, and Rainy selection before and after the refactor. Manual browser, keyboard, and mobile checks were outside this verification.
+
 ## Medallion verification
 
 The persistent catalog at `data/lakehouse/catalog.ducklake` was built from the validated full independent run. No full-archive inference was repeated. Its Parquet files are under `data/lakehouse/parquet/`. Bronze preserves complete source records from the saved inference exports, which were already filtered. Unfiltered model outputs were unavailable.

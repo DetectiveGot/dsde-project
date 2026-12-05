@@ -9,8 +9,9 @@ from unittest.mock import patch
 
 from streamlit.testing.v1 import AppTest
 
-from src import bronze, data_quality, gold, model_evaluation, silver
-from src.lakehouse import ROOT, open_lake, preview, snapshots
+from src import data_engineering, model_evaluation
+from src._common import ROOT
+from src.data_engineering import build_gold, build_quality, build_silver, ingest_bronze, open_lake, preview, snapshots
 
 
 def csv_file(path, names, rows):
@@ -84,15 +85,15 @@ def fixture(root):
 
 
 def populate(lake, metadata, work):
-    parse = bronze.external_records
-    with patch("src.bronze.external_records", side_effect=lambda name, payload: (
+    parse = data_engineering.external_records
+    with patch("src.data_engineering.external_records", side_effect=lambda name, payload: (
             [{"entry": 1, "date": date(2026, 1, 1), "name": "Fixture holiday"}] if name == "holiday_entries"
             else parse(name, payload))):
-        bronze.ingest(lake, metadata, work)
-    silver.build(lake, reviews=None)
-    gold.build(lake)
+        ingest_bronze(lake, metadata, work)
+    build_silver(lake, reviews=None)
+    build_gold(lake)
     model_evaluation.build(lake, annotation_path=None)
-    data_quality.build(lake)
+    build_quality(lake)
 
 
 class LakehouseTest(unittest.TestCase):
@@ -105,10 +106,10 @@ class LakehouseTest(unittest.TestCase):
                 sql = lake.connection
                 self.assertEqual(sql.execute("SELECT count(*) FROM cctv.bronze.cctv_metadata").fetchone(), (3,))
                 start = int(snapshots(lake).iloc[0].snapshot_id)
-                self.assertFalse(bronze.ingest(lake, metadata, work))
-                self.assertFalse(silver.build(lake, reviews=None))
-                self.assertFalse(gold.build(lake))
-                self.assertFalse(data_quality.build(lake))
+                self.assertFalse(ingest_bronze(lake, metadata, work))
+                self.assertFalse(build_silver(lake, reviews=None))
+                self.assertFalse(build_gold(lake))
+                self.assertFalse(build_quality(lake))
                 self.assertEqual(int(snapshots(lake).iloc[0].snapshot_id), start)
                 self.assertEqual(sql.execute("SELECT count(*) FROM cctv.silver.detections").fetchone(), (1,))
                 reasons = sql.execute("SELECT reason FROM cctv.silver.rejected_records").fetchall()
@@ -129,7 +130,7 @@ class LakehouseTest(unittest.TestCase):
                     SELECT value, denominator FROM cctv.gold.data_quality WHERE metric='join_coverage' AND detail='weather'
                 """).fetchone(), (1, 2))
                 metadata.write_text(metadata.read_text(encoding="utf-8").replace("Example Road", "Changed Road"), encoding="utf-8")
-                self.assertTrue(bronze.ingest(lake, metadata, work))
+                self.assertTrue(ingest_bronze(lake, metadata, work))
                 self.assertEqual(len(preview(lake, "bronze", "cctv_metadata")), 6)
                 self.assertEqual(len(preview(lake, "bronze", "cctv_metadata", snapshot_id=start)), 3)
                 self.assertEqual(snapshots(lake).iloc[0].commit_message, "Bronze source revisions")
@@ -200,7 +201,7 @@ class LakehouseTest(unittest.TestCase):
                 path = root / "annotations.json"
                 path.write_text(json.dumps(annotation), encoding="utf-8")
                 self.assertTrue(model_evaluation.build(lake, path))
-                self.assertTrue(data_quality.build(lake))
+                self.assertTrue(build_quality(lake))
                 sql = lake.connection
                 self.assertEqual(sql.execute("SELECT path,image_sha256,ground_truth_boxes FROM cctv.gold.model_reviews")
                                  .fetchall(), [("1/zero.jpg", frame["sha256"], 0)])

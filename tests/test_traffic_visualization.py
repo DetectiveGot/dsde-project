@@ -4,8 +4,9 @@ import unittest
 
 import pandas as pd
 
-from src.traffic_visualization import (
-    MISSING, OUTSIDE_SELECTION, VEHICLE_COLORS, camera_map, filter_cells,
+from src.data_analysis import filter_cells
+from src.data_visualization import (
+    MISSING, OUTSIDE_SELECTION, VEHICLE_COLORS, camera_map,
     hour_heatmap, road_composition, selection_color, time_line, vehicle_bars, vehicle_family,
 )
 

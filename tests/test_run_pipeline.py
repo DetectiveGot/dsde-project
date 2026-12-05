@@ -7,8 +7,8 @@ from unittest.mock import patch
 import pandas as pd
 from PIL import Image
 
-from run_pipeline import collect_providers, prepare_inventory
-from src.collect_external import save_provenance
+from src.data_extraction import collect_providers, save_provenance
+from src.vehicle_detection import prepare_inventory
 
 
 class PipelineRunnerTest(unittest.TestCase):
@@ -26,10 +26,10 @@ class PipelineRunnerTest(unittest.TestCase):
                            "image_count": 1}]).to_csv(metadata, index=False)
             work = root / "pipeline"
             work.mkdir()
-            with patch("run_pipeline.verify_weights", return_value={"sha256": "model"}):
+            with patch("src.vehicle_detection.verify_weights", return_value={"sha256": "model"}):
                 inventory = prepare_inventory(work, metadata, archive, workers=1)
                 self.assertTrue((inventory / "manifest.csv").is_file())
-                with patch("run_pipeline.build_inventory") as rebuild:
+                with patch("src.vehicle_detection.build_inventory") as rebuild:
                     self.assertEqual(prepare_inventory(work, metadata, archive, workers=1), inventory)
                     rebuild.assert_not_called()
                 Image.new("RGB", (24, 24), "blue").save(source)
@@ -48,10 +48,10 @@ class PipelineRunnerTest(unittest.TestCase):
             save(external, "openstreetmap", "raw.json", endpoint)
             save(external, "open_meteo", "raw.json", "https://example.com/weather")
             (external / "open_meteo/raw.json").write_bytes(b"changed")
-            with (patch("run_pipeline.capture_dates", return_value=(start, start)),
-                  patch("run_pipeline.collect_roads") as roads,
-                  patch("run_pipeline.collect_weather") as weather,
-                  patch("run_pipeline.collect_calendar") as calendar):
+            with (patch("src.data_extraction.capture_dates", return_value=(start, start)),
+                  patch("src.data_extraction.collect_roads") as roads,
+                  patch("src.data_extraction.collect_weather") as weather,
+                  patch("src.data_extraction.collect_calendar") as calendar):
                 collect_providers(Path("inventory"), external, endpoint)
                 roads.assert_not_called()
                 weather.assert_called_once_with(external, start, start)

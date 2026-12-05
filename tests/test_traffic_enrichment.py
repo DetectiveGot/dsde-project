@@ -2,9 +2,9 @@ import unittest
 
 import pandas as pd
 
-from src.enrich_traffic import join_providers, road_crosswalk
-from src.traffic_analysis import UNKNOWN_ROAD
-from src.traffic_insights import findings, rainy_hours
+from src.data_analysis import findings, rainy_hours
+from src.data_engineering import join_providers
+from src.spatial_analysis import UNKNOWN_ROAD, road_crosswalk
 
 
 class TrafficEnrichmentTest(unittest.TestCase):
