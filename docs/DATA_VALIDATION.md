@@ -1,5 +1,56 @@
 # Data validation
 
+## Course refactor verification
+
+On December 5, 2026, the production catalog and all 54 Parquet files retained their SHA-256 hashes. The before-and-after read-only comparison matched all 47 table counts, the 16,800 Gold camera-hours, 60,331 analyzed images, 571,434 detections, 2,976 zero-detection images, and 10,580 observed camera-hours. The saved composition, Pearson and Spearman matrix, weather and weekday comparisons, model status, and prepared dashboard files matched. The 1,286-file reference fingerprint also matched. Model evaluation retained **Not Evaluated** with zero reviewed images. Production inference and model scoring were not rerun.
+
+Two isolated Windows checkouts used the same 12 captures from four cameras, the pinned model, and metadata with fixture image counts. The documented uv setup installed both environments. Both runs completed CUDA inference, collected live Overpass, Open-Meteo, and Bank of Thailand responses, and produced 141 detections and 96 Gold camera-hours. All five inference export digests, all 47 table counts, and the checked analytical results matched. Replay reused the inventory, inference, and provider records and stayed at snapshot 8. The renamed validation, camera-hour CSV, enrichment, and insights commands ran on the fixture.
+
+All 35 tests passed. Streamlit returned HTTP 200 from its local health endpoint. AppTest matched the production dashboard's ten tabs, default controls, displayed metrics, and Rainy selection before and after the refactor. Manual browser, keyboard, and mobile checks were outside this verification.
+
+## Medallion verification
+
+The persistent catalog at `data/lakehouse/catalog.ducklake` was built from the validated full independent run. No full-archive inference was repeated. Its Parquet files are under `data/lakehouse/parquet/`. Bronze preserves complete source records from the saved inference exports, which were already filtered. Unfiltered model outputs were unavailable.
+
+| Layer | Actual rows in key tables |
+| --- | --- |
+| Bronze | 100 `cctv_metadata`, 61,319 each in `image_inventory` and `image_results`, 60,331 `image_counts`, 571,434 `detections`, 988 `rejected_images`, 17,737 `osm_ways`, 168 `weather_hours`, 19 `holiday_entries`, 3 `external_payloads`, 9 each in `source_files` and `active_sources` |
+| Silver | 100 each in `cameras` and `camera_roads`, 61,319 each in `images` and `inference_results`, 571,434 `detections`, 988 each in `rejected_records` and `duplicate_records`, 17,737 `roads`, 168 `weather`, 19 `holidays`, 15 `validation_results` |
+| Gold analytics | 16,800 `camera_hour`, 4 `vehicle_composition`, 33 `road_statistics`, 24 `hourly_statistics`, 7 `daily_statistics`, 111 `weather_exposure`, 25 `correlations`, 2 each in `weather_comparison` and `weekday_comparison`, 16 `road_class_composition`, 64 `hour_vehicle` |
+| Gold validation and evaluation | 382 `data_quality`, 36 `confidence_distribution`, 161 `model_sample`, 1 `model_status`, and zero rows in `model_ground_truth`, `model_metrics`, `model_confusion`, and `model_errors`. The four build and evaluation state tables across Silver and Gold each hold one fingerprint. |
+
+- The cleaned tables passed all 15 logical key checks. Bronze-to-Silver accounted for all records across the seven classified source tables. Silver-to-Gold reconciliation matched **60,331 analyzed images** and **571,434 detections**. I also compared all 16,800 Gold rows with the previous independent CSV across 12 count and provider fields.
+- The image processing success rate was **98.39%** of archived captures. The exact-pixel duplicate rate was **1.61%** of the archive. Inference errors were **0**. **2,976** analyzed images (**4.93%**) had zero detections. The observed camera-hour coverage was **10,580 / 10,580** for weather and calendar and **6,792 / 10,580** for corroborated road classes.
+- The full catalog recorded namespace creation in snapshots **1–3**, Bronze ingestion in **4**, and the first Silver, Gold analytics, evaluation, and quality commits in **5–8**. Snapshots **9–12** record the refined Silver checks and downstream rebuilds. The actual Bronze source ledger returned nine rows at snapshot 4. A controlled test appended a revised metadata source and verified that the earlier snapshot retained its original three rows.
+- A fresh Windows environment with only the three required inputs for **200 captures across all 100 cameras** completed CUDA inference, live collection, and all DuckLake stages. It generated **907 detections**. Replaying the same command reused inference, all three verified provider responses, and all DuckLake stages, leaving the latest snapshot at **8**. Automated tests covered raw duplicates, coercion failures, orphan records, null weather, cardinality, time travel, rollback-safe stages, COCO metrics, and all ten dashboard tabs.
+
+The data quality census reports missing values for stored columns. Bronze's untyped record payloads retain fields as JSON and are counted at the record level. Silver reports nulls for typed analytical columns. The quality metrics table counts its own rows without recursively profiling its own metadata fields.
+
+### Model evaluation
+
+The real evaluation sample contains **161 images across all 100 cameras**. The selection includes a deterministic draw per camera and supplements it across lighting bands, time windows, and predicted vehicle strata, including zero detections. This supports inspection across conditions. It is a coverage sample rather than a random estimate of archive-wide accuracy.
+
+Download a fresh COCO template from the dashboard or use the CLI below. Keep each image's archive-relative path, pixel dimensions, and SHA-256. Annotate the full image without copying detector boxes. Use `[x, y, width, height]` boxes and the four template category IDs. Set `"reviewed": true` after checking every in-scope vehicle. Reviewed empty scenes are valid. Supply `info.annotation_source` as `manual_full_frame` and record the review procedure and training or tuning exclusions in `info.review_notes`. Duplicate boxes, invalid geometry, crowd annotations, and mismatched image identities are rejected. Gold records each reviewed image and annotation file digest.
+
+```powershell
+New-Item -ItemType Directory -Force -Path data/annotations
+uv run --no-project python -m src.model_evaluation --export-template data/annotations/cctv-ground-truth-template.json
+uv run --no-project python -m src.model_evaluation --annotations data/annotations/ground_truth.json
+```
+
+Precision, recall, and F1 use one-to-one, class-aware IoU matching at 0.50 and confidence at least 0.15. COCO AP uses its standard score-ranked evaluation at IoU 0.50 and 0.50–0.95 with the 100-detection limit. Classes without ground truth have undefined AP. The confusion matrix matches boxes by overlap across classes and includes a background category for unmatched boxes. False-positive and false-negative rows link back to sample images. Because the input detections were saved after filtering, these measurements describe that saved detector output and cannot recover predictions below its original cutoff. [COCO evaluation implementation](https://github.com/ppwwyyxx/cocoapi)
+
+The real sample has **zero reviewed images**, so the persisted status is **Not Evaluated**. The [reference audit](BKK_CCTV_REFERENCE_AUDIT.md) traced the inherited crop boxes to model predictions. The two completed crop-label batches supply type and color labels for selected predictions. Synthetic tests verify AP, matching, provenance checks, and empty-frame coverage in isolated test catalogs.
+
+## Clean runner verification
+
+On December 5, 2026, the exact four README commands worked in an isolated Windows checkout with 200 official captures across all 100 cameras, fixture metadata with adjusted image counts, and the pinned model. The environment used Python 3.12.16, PyTorch `2.9.1+cu128`, and Streamlit 1.68.0. The runner used live responses from all three providers, validated 907 detections and 40 zero-detection images, and published both independent datasets with 16,800 camera-hour rows. Replay reused inference and provider receipts and reproduced both dashboard dataset hashes.
+
+The 30-test suite passed, including batch rollback, inventory checkpoint reuse, and provider recovery. Streamlit's health endpoint returned HTTP 200 and AppTest rendered both datasets, defaulting to the enriched independent one. Dependency resolution also passed for Apple Silicon macOS and x86-64 Linux. Runtime verification used Windows.
+
+The separate clean full-archive run also completed on December 5. Restarting after an interruption restored 1,554 checkpointed captures. The final run reconciled all 61,319 files, excluded 988 repeat frames, and validated 571,434 detections from 60,331 analyzed images. It collected all three provider responses live and generated 16,800 camera-hour rows. Weather and calendar matched all 10,580 observed rows, and 64 cameras had corroborated road metadata. Both published dashboard CSVs matched the original full-run SHA-256 digests. The main workspace opened these files through Streamlit and returned HTTP 200. AppTest verified the 60,331-image and 571,434-detection totals on the default enriched scope.
+
+
 - The first independent inventory decoded all 61,319 files and reconciled all 100 metadata counts. The reviewed inventory added decoded-pixel checks and identified 988 repeated captures across the 100 cameras. It retained 60,331 files, including nine below grayscale mean luminance 35. Exact equality does not detect near-identical re-encodes, slowly updating cameras, or blurred images.
 
 - Raw image filenames, camera IDs, and sizes matched the available archive index. The audit decoded 100 processed images, 30 logged rejects, and 30 other unprocessed images as a spot-check. Every sampled image decoded. This does not establish the quality of all images.

@@ -1,17 +1,38 @@
+from contextlib import closing
 from pathlib import Path
+import sqlite3
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 
 import pandas as pd
 
-from src.cctv_inference import clean_boxes, export_run, open_run, write_result
-from src.cctv_ingest import file_digest, write_json
-from src.traffic_analysis import detection_images, validate_run, write_gzip_csv
-from src.validate_inference import validate_full_run
+from src._common import file_digest, write_json
+from src.data_analysis import detection_images, write_gzip_csv
+from src.vehicle_detection import (
+    clean_boxes, detect_batch, export_run, open_run, validate_full_run, validate_run, write_result,
+)
 
 
 class InferenceOutputTest(unittest.TestCase):
+    def test_failed_batch_leaves_no_partial_checkpoint(self):
+        with TemporaryDirectory() as folder, closing(open_run(Path(folder) / "checkpoint.sqlite3", {})) as db:
+            names = dict(enumerate(["car", "motorcycle", "bus", "truck"]))
+            boxes = SimpleNamespace(data=SimpleNamespace(cpu=lambda: SimpleNamespace(tolist=list)))
+            result = SimpleNamespace(boxes=boxes, names=names)
+            model = SimpleNamespace(names=names, predict=lambda *args, **kwargs: [result, result])
+            photo = SimpleNamespace(width=16, height=16)
+            stamp = "2026-08-25T07:00:00+07:00"
+            first = SimpleNamespace(path="1/first.jpg", camera_id="1", timestamp=stamp)
+            second = SimpleNamespace(path="1/second.jpg", camera_id=None, timestamp=stamp)
+            settings = {"conf": .15, "iou": .45, "imgsz": 960, "max_det": 300, "device": "cpu", "agnostic_nms": True}
+            with self.assertRaises(sqlite3.IntegrityError):
+                detect_batch(model, db, [(first, photo), (second, photo)], settings)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM images").fetchone()[0], 0)
+            second.camera_id = "1"
+            detect_batch(model, db, [(first, photo), (second, photo)], settings)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM images").fetchone()[0], 2)
+
     def test_full_validation_reconciles_rejects_and_image_dimensions(self):
         with TemporaryDirectory() as folder:
             inventory = Path(folder)

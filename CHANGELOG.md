@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Organized the source into the six course topics and grouped pipeline stage commands under the corresponding modules.
+
+- Audited the read-only BKK_CCTV reference, verified its crop label provenance, and added hash-bound full-frame review and coverage reporting to model evaluation.
+- Added a persistent PyDuckLake Bronze, Silver, and Gold catalog, including source revisions, SQL data-quality checks, model sample and COCO evaluation support, and grid-hour relationship metrics.
+- Made Gold the dashboard default and added the Lakehouse Explorer, Data Quality, Model Evaluation, and Relationships tabs.
+- Added a resumable root pipeline runner and a complete uv requirements file for building both independent dashboard datasets from course inputs.
+- Added Rainy and Dry filtering for enriched datasets and a matched weather comparison chart with image and camera-hour counts.
 - Established shared agent instructions, provenance, validation, architecture, and submission documentation.
 - Added official camera intake and a decode- and checksum-validated Bangkok-local image inventory.
 - Added reproducible OpenStreetMap, Open-Meteo, and Bank of Thailand collectors with raw-response provenance and schema checks.

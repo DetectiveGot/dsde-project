@@ -5,12 +5,10 @@ import unittest
 
 import pandas as pd
 
-from src.traffic_analysis import (
+from src.data_analysis import (
     BOX_KEY,
     EQUAL_HOURS,
     EQUAL_IMAGES,
-    IMAGE_KEY,
-    UNKNOWN_ROAD,
     YOLO_COLUMNS,
     build_camera_hours,
     detection_images,
@@ -18,6 +16,8 @@ from src.traffic_analysis import (
     summarize,
     type_mix,
 )
+from src.spatial_analysis import UNKNOWN_ROAD
+from src.vehicle_detection import IMAGE_KEY
 
 
 def write_csv(path, columns, rows):

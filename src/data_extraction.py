@@ -1,4 +1,4 @@
-"""Collect and validate independent public data for the official capture window."""
+"""Access, parse, and load the official metadata and three independent sources."""
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -16,15 +16,29 @@ from urllib.request import Request, urlopen
 
 import pandas as pd
 
-from src.cctv_ingest import BANGKOK, INVENTORY_DIR, ROOT, write_atomic, write_csv, write_json
+from src._common import BANGKOK, INVENTORY_DIR, ROOT, write_atomic, write_csv, write_json
 
+
+# 1. Data accessing
 
 EXTERNAL_DIR = ROOT / "data/external"
+
+
 OVERPASS = "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
+
+
 WEATHER = "https://archive-api.open-meteo.com/v1/archive"
+
+
 CALENDAR = "https://www.bot.or.th/content/dam/bot/fipcs/documents/FPG/2568/EngPDF/25680162.pdf"
+
+
 ROAD_CLASSES = "motorway|trunk|primary|secondary|tertiary|residential|unclassified|living_street"
+
+
 WEATHER_UNITS = {"temperature_2m": "°C", "precipitation": "mm", "cloud_cover": "%"}
+
+
 WEEKDAYS = "Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday"
 
 
@@ -73,6 +87,41 @@ def road_query(cameras):
     return f'[out:json][timeout:45];way["highway"~"^({ROAD_CLASSES})(_link)?$"]["name"]({box});out geom;'
 
 
+# 2. Data parsing
+
+# Official camera metadata
+
+def official_cameras(path):
+    columns = ["camera_id", "location", "location_en", "location_detail_en", "latitude", "longitude", "image_count"]
+    text = {field: "string" for field in columns[:4]}
+    cameras = pd.read_csv(path, usecols=columns, dtype=text)
+    for field in text:
+        cameras[field] = cameras[field].str.strip()
+    ids = cameras["camera_id"]
+    if cameras.empty or not ids.str.fullmatch(r"[0-9]+").fillna(False).all() or ids.duplicated().any():
+        raise ValueError("Official metadata needs unique numeric camera IDs.")
+
+    for field, limit in [("latitude", 90), ("longitude", 180)]:
+        values = pd.to_numeric(cameras[field], errors="coerce")
+        if not values.between(-limit, limit).all():
+            raise ValueError(f"Official metadata has an invalid {field}.")
+        cameras[field] = values
+    counts = pd.to_numeric(cameras["image_count"], errors="coerce")
+    if not (counts.ge(0) & counts.mod(1).eq(0)).all():
+        raise ValueError("Official metadata needs nonnegative integer image counts.")
+    cameras["image_count"] = counts.astype("int64")
+
+    for field in ["location_en", "location_detail_en"]:
+        values = cameras[field]
+        cameras[field] = values.mask(values.str.casefold().isin(["connect bmacctv", "0", ""]))
+    names = cameras["location_en"].fillna(cameras["location"].replace("", pd.NA))
+    cameras["name_source"] = names.notna().map({True: "official_metadata", False: "camera_id"})
+    cameras["camera_name"] = names.fillna("Camera " + ids)
+    return cameras.sort_values("camera_id").reset_index(drop=True)
+
+
+# OpenStreetMap / Overpass API
+
 def road_records(payload):
     data = json.loads(payload)
     if data.get("remark") or not data.get("osm3s", {}).get("timestamp_osm_base"):
@@ -95,6 +144,8 @@ def road_records(payload):
     return sorted(records, key=lambda row: row["osm_way_id"]), data["osm3s"]["timestamp_osm_base"]
 
 
+# Open-Meteo API
+
 def weather_records(payload, start, end):
     data = json.loads(payload)
     if data.get("timezone") != str(BANGKOK) or data.get("utc_offset_seconds") != 25200:
@@ -116,6 +167,8 @@ def weather_records(payload, start, end):
     return rows, {"latitude": data["latitude"], "longitude": data["longitude"], "elevation_m": data.get("elevation")}
 
 
+# Bank of Thailand
+
 def parse_calendar(text):
     if "No. 31/2568" not in text or "(2026)" not in text:
         raise ValueError("Expected the Bank of Thailand 2026 financial-institutions circular.")
@@ -133,6 +186,8 @@ def parse_calendar(text):
     return pd.DataFrame(records)
 
 
+# 3. Data loading and provenance
+
 def save_provenance(folder, provider, url, parameters, data, retrieved, filename, rows, **details):
     write_atomic(folder / filename, lambda pending: pending.write_bytes(data))
     info = {"provider": provider, "url": url, "parameters": parameters, "retrieved_utc": retrieved,
@@ -140,6 +195,16 @@ def save_provenance(folder, provider, url, parameters, data, retrieved, filename
     write_json(folder / "provenance.json", info)
     return info
 
+
+def verified_response(folder, filename):
+    provenance = json.loads((folder / "provenance.json").read_text(encoding="utf-8"))
+    payload = (folder / filename).read_bytes()
+    if provenance["source_file"] != filename or hashlib.sha256(payload).hexdigest() != provenance["sha256"]:
+        raise ValueError(f"Provider response checksum changed: {provenance['provider']}")
+    return payload, provenance
+
+
+# OpenStreetMap / Overpass API
 
 def collect_roads(inventory, output, endpoint):
     cameras = pd.read_csv(inventory / "cameras_clean.csv")
@@ -153,6 +218,8 @@ def collect_roads(inventory, output, endpoint):
                            attribution="© OpenStreetMap contributors")
 
 
+# Open-Meteo API
+
 def collect_weather(output, start, end):
     parameters = dict(latitude=13.76, longitude=100.53, start_date=start.isoformat(), end_date=end.isoformat(),
                       hourly=",".join(WEATHER_UNITS), models="era5", timezone=str(BANGKOK))
@@ -165,6 +232,8 @@ def collect_weather(output, start, end):
                            "raw.json", len(hourly), method="GET", grid=grid, units=WEATHER_UNITS,
                            missing_values=missing, license="CC BY 4.0", purpose="Shared Bangkok ERA5 grid exposure")
 
+
+# Bank of Thailand
 
 def collect_calendar(output, start, end):
     from pypdf import PdfReader
@@ -183,6 +252,25 @@ def collect_calendar(output, start, end):
                            method="GET and PDF extraction", license="Public circular; redistribution terms not verified",
                            capture_dates=len(dates), matching_holidays=int(dates["financial_holiday"].sum()),
                            scope="2026 base circular for financial institutions, not a general public holiday calendar")
+
+
+def collect_providers(inventory, external, overpass_url):
+    start, end = capture_dates(inventory)
+    providers = (
+        ("openstreetmap", "raw.json", collect_roads, (inventory, external, overpass_url)),
+        ("open_meteo", "raw.json", collect_weather, (external, start, end)),
+        ("bank_of_thailand", "raw.pdf", collect_calendar, (external, start, end)),
+    )
+    for name, filename, collect, arguments in providers:
+        try:
+            _, receipt = verified_response(external / name, filename)
+        except (OSError, ValueError, KeyError):
+            receipt = None
+        if receipt is not None and (name != "openstreetmap" or receipt["url"] == overpass_url):
+            print(f"{name} already collected and verified.", flush=True)
+        else:
+            print(f"Collecting {name}", flush=True)
+            collect(*arguments)
 
 
 def main():

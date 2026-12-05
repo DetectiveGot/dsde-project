@@ -1,5 +1,18 @@
 # Analysis insights
 
+## Gold relationship analysis
+
+The full catalog aggregates weather relationships to **111 observed ERA5 grid hours**. For each camera and clock hour, the calculation subtracts that camera's mean detection rate for the clock hour across observed dates. Each grid-hour value is the mean of those camera-level differences. This accounts for unequal image counts within a camera-hour and keeps shared weather readings at their actual grid grain.
+
+| Comparison with the normalized rate | Grid hours | Pearson | Spearman |
+| --- | ---: | ---: | ---: |
+| Precipitation | 111 | −0.216 | −0.242 |
+| Temperature | 111 | 0.218 | 0.074 |
+
+Gold stores the complete pairwise matrices in `correlations`. Each coefficient uses complete pairs and becomes null for constant variables. The observed hours form a single, potentially autocorrelated week. These descriptive relationships support reviewing changes in camera visibility and sampled vehicle presence. They cannot establish weather effects or traffic flow.
+
+The confirmed-road composition covers 64 cameras. The hour-by-class heatmap uses detections per analyzed image with equal weight per observed camera-hour. Gold's matched periods reproduce the full independent findings below.
+
 ## Independent full archive
 
 The August 25–31, 2026 analysis uses independently generated YOLO26l detections from 60,331 images across 100 cameras. The 10,580 observed camera-hours include zero-detection images. Rates weight each observed camera-date-hour equally unless stated otherwise. Use the **Enriched independent full archive** dataset in the dashboard.
@@ -14,7 +27,9 @@ The August 25–31, 2026 analysis uses independently generated YOLO26l detection
 | Where were trucks prominent? | Among named roads with at least two cameras, Sam Sen Road had the largest truck share (18.53%, 1,219 images). Mahai Sawan Road had the largest mean of 1.80 truck detections/image (1,201 images). | The two roads each represent two cameras and are candidates for checking how camera placement affects the truck mix. |
 | Is there a financial-holiday contrast? | The Bank of Thailand calendar covered all seven dates and listed zero holidays in the capture window. | A holiday comparison requires observations on covered holidays. |
 
-Reproduce the results with `python -m src.traffic_insights --dataset data/processed/traffic_analysis/camera_hour_independent_external.csv.gz`. Add `--vehicle Motorcycle` for its matched results. For the truck rankings, use `summarize()` with `["road"]`, `["yolo:Truck"]`, and equal camera-hour weighting after limiting to roads with at least two observed cameras. The [validation notes](DATA_VALIDATION.md) describe the frozen-frame exclusions, camera-clock offsets, and model errors. Snapshot detections describe sampled views and can count the same vehicle repeatedly.
+Reproduce the results with `python -m src.data_analysis insights --dataset data/processed/traffic_analysis/camera_hour_independent_external.csv.gz`. Add `--vehicle Motorcycle` for its matched results. For the truck rankings, use `summarize()` with `["road"]`, `["yolo:Truck"]`, and equal camera-hour weighting after limiting to roads with at least two observed cameras. The [validation notes](DATA_VALIDATION.md) describe the frozen-frame exclusions, camera-clock offsets, and model errors. Snapshot detections describe sampled views and can count the same vehicle repeatedly.
+
+In the dashboard, **Weather** filters the analytical views and downloads by grid exposure. The **Rainy vs. dry grid hours** chart in Insights uses the same date, hour, weekday, road, camera, and vehicle selections and displays both weather conditions. Its image counts describe the matched sample. The full archive weather filter returns 28,508 rainy and 31,823 dry images before matching.
 
 ## Inherited baseline
 
@@ -35,4 +50,4 @@ The inherited results use `data/processed/traffic_analysis/camera_hour.csv.gz` a
 | Which road classes are represented? | OSM name-and-geometry corroboration supports 46 cameras. Primary views averaged 9.88 detections/image across 28 cameras and 16,973 images. Secondary views averaged 10.36 across 11 cameras and 6,654 images. | Identify camera samples for follow-up. The views have differing fields of view and the nearest matched segment may be adjacent to an intersection. |
 | Is there a financial-holiday contrast? | The Bank of Thailand base circular covers all seven dates. It lists zero holidays in the window. | Provides calendar context only. A holiday effect is unavailable. |
 
-Reproduce with `python -m src.traffic_insights --dataset data/processed/traffic_analysis/camera_hour_external.csv.gz`. Add `--vehicle Motorcycle` for the matched motorcycle summaries. Use `data/interim/pilot/camera_hour_external.csv.gz` to inspect the **independent pilot** separately. The pilot is sparse and cannot replace the full-week results. Sampling, camera framing and lighting, embedded timestamp discrepancies, and detector accuracy affect comparisons.
+Reproduce with `python -m src.data_analysis insights --dataset data/processed/traffic_analysis/camera_hour_external.csv.gz`. Add `--vehicle Motorcycle` for the matched motorcycle summaries. Use `data/interim/pilot/camera_hour_external.csv.gz` to inspect the **independent pilot** separately. The pilot is sparse and cannot replace the full-week results. Sampling, camera framing and lighting, embedded timestamp discrepancies, and detector accuracy affect comparisons.
