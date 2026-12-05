@@ -38,9 +38,9 @@ models/yolo26l.pt
 ```
 
 ```powershell
-uv sync --locked
-uv run --locked run_pipeline.py
-uv run --locked streamlit run traffic_dashboard.py
+uv sync
+uv run run_pipeline.py
+uv run streamlit run traffic_dashboard.py
 ```
 
 The repository pins Python 3.12 and installs the locked dependencies from `pyproject.toml` and `uv.lock`. The runner automatically selects CUDA device 0 with FP16 when PyTorch detects a compatible NVIDIA GPU. It falls back to CPU when CUDA is unavailable. Use `--device cpu` to opt into CPU or `--device 1` to select a second CUDA device. The full archive takes substantially longer on CPU. The first run needs internet access to collect OpenStreetMap, Open-Meteo, and Bank of Thailand data.
@@ -49,27 +49,18 @@ PyDuckLake manages the persistent `data/lakehouse/catalog.ducklake`. DuckDB SQL 
 
 Run the same command again after an interruption. `data/interim/pipeline/` holds the inventory, SQLite inference checkpoint, provider responses, and validation receipt. Completed images and verified provider responses are reused. To start separately, pass `--work-dir data/interim/pipeline-new`. Keep inputs and model settings consistent when resuming.
 
-For a separate environment managed through the requirements files, use PowerShell.
-
-```powershell
-uv venv .venv-lakehouse
-$env:VIRTUAL_ENV = (Resolve-Path .venv-lakehouse).Path
-uv pip install -r requirements-pipeline.txt
-uv run --no-project streamlit run traffic_dashboard.py
-```
-
 ### Review detections
 
-In **Model Evaluation**, choose a sample camera and capture to inspect the saved boxes. Export a fresh COCO template and retain its image checksums. Annotate every visible target vehicle independently and mark the full frame `"reviewed": true` after review. A reviewed image may have zero vehicles. Fill the provenance fields in `info`, save the file as `data/annotations/ground_truth.json`, and run `uv run --locked python -m src.model_evaluation`. The dashboard displays **Not Evaluated** until reviewed full-frame annotations are available. [Annotation and metric rules](docs/DATA_VALIDATION.md#model-evaluation) · [Inherited reference audit](docs/BKK_CCTV_REFERENCE_AUDIT.md)
+In **Model Evaluation**, choose a sample camera and capture to inspect the saved boxes. Export a fresh COCO template and retain its image checksums. Annotate every visible target vehicle independently and mark the full frame `"reviewed": true` after review. A reviewed image may have zero vehicles. Fill the provenance fields in `info`, save the file as `data/annotations/ground_truth.json`, and run `uv run python -m src.model_evaluation`. The dashboard displays **Not Evaluated** until reviewed full-frame annotations are available. [Annotation and metric rules](docs/DATA_VALIDATION.md#model-evaluation) · [Inherited reference audit](docs/BKK_CCTV_REFERENCE_AUDIT.md)
 
 ### Reuse a prepared dataset
 
-For a dashboard-only environment with an authorized prepared dataset, install `requirements-traffic.txt` in a separate virtual environment and start Streamlit with `uv run --no-project streamlit run traffic_dashboard.py`. Transfer the independent CSVs with their provenance for a reproducible demo. The inherited baseline described below remains a separate option.
+If you already have an authorized prepared dataset, run `uv run streamlit run traffic_dashboard.py` to view it. Transfer the independent CSVs with their provenance for a reproducible demo. The inherited baseline described below remains a separate option.
 
 The prepared dashboard dataset is at `data/processed/traffic_analysis/camera_hour.csv.gz`. Running the dashboard only requires this prepared file. To rebuild it when the source exports are available, pass their location and optionally the raw archive directory.
 
 ```powershell
-uv run --locked python -m src.data_analysis camera-hours --source-dir path/to/validated-export --images-dir data/raw/cctv_images
+uv run python -m src.data_analysis camera-hours --source-dir path/to/validated-export --images-dir data/raw/cctv_images
 ```
 
 Omit `--images-dir` if you only have the CSV exports. This retains the processed-image counts and known rejection counts, with archive totals blank. `--images-dir` accepts the directory containing the camera-ID folders. The legacy build reads filenames for coverage. Supply `--source-dir` if the default `other/BKK_CCTV` is unavailable. The independent inference workflow and collection status are tracked in the [pipeline](docs/DATA_PIPELINE.md).
@@ -103,7 +94,7 @@ The inherited build contains 60,147 processed images from 100 cameras, including
 ## Run the tests
 
 ```powershell
-uv run --locked python -m unittest discover -s tests -v
+uv run python -m unittest discover -s tests -v
 ```
 
 The tests check source reconciliation, timestamp conversion, archive coverage, zero-vehicle images, missing hours, weighting, road overrides, and matched-day comparisons. Visualization tests check color stability, road composition denominators, filter intersections, gaps in time series, and proportional map symbols.
