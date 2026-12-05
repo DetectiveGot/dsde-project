@@ -28,6 +28,7 @@ Thumbs.db
 .ipynb_checkpoints/
 
 # Raw and generated datasets
+/BKK_CCTV/
 data/raw/
 data/interim/
 data/external/

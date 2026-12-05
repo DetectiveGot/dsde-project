@@ -22,16 +22,17 @@ The data quality census reports missing values for stored columns. Bronze's unty
 
 The real evaluation sample contains **161 images across all 100 cameras**. The selection includes a deterministic draw per camera and supplements it across lighting bands, time windows, and predicted vehicle strata, including zero detections. This supports inspection across conditions. It is a coverage sample rather than a random estimate of archive-wide accuracy.
 
-Download the COCO template from the dashboard or use the CLI below. Each image has the exact archive-relative path and pixel dimensions. Use `[x, y, width, height]` boxes and the template's four category IDs. An image must have `"reviewed": true` after every in-scope vehicle has been annotated. Reviewed empty scenes are valid. Individual boxes must fit within the image and crowd annotations are outside this evaluation.
+Download a fresh COCO template from the dashboard or use the CLI below. Keep each image's archive-relative path, pixel dimensions, and SHA-256. Annotate the full image without copying detector boxes. Use `[x, y, width, height]` boxes and the four template category IDs. Set `"reviewed": true` after checking every in-scope vehicle. Reviewed empty scenes are valid. Supply `info.annotation_source` as `manual_full_frame` and record the review procedure and training or tuning exclusions in `info.review_notes`. Duplicate boxes, invalid geometry, crowd annotations, and mismatched image identities are rejected. Gold records each reviewed image and annotation file digest.
 
 ```powershell
-uv run --no-project python -m src.model_evaluation --export-template cctv-ground-truth-template.json
+New-Item -ItemType Directory -Force -Path data/annotations
+uv run --no-project python -m src.model_evaluation --export-template data/annotations/cctv-ground-truth-template.json
 uv run --no-project python -m src.model_evaluation --annotations data/annotations/ground_truth.json
 ```
 
 Precision, recall, and F1 use one-to-one, class-aware IoU matching at 0.50 and confidence at least 0.15. COCO AP uses its standard score-ranked evaluation at IoU 0.50 and 0.50–0.95 with the 100-detection limit. Classes without ground truth have undefined AP. The confusion matrix matches boxes by overlap across classes and includes a background category for unmatched boxes. False-positive and false-negative rows link back to sample images. Because the input detections were saved after filtering, these measurements describe that saved detector output and cannot recover predictions below its original cutoff. [COCO evaluation implementation](https://github.com/ppwwyyxx/cocoapi)
 
-The real sample has **zero reviewed images**, so the persisted status is **Not Evaluated**. A synthetic test verified AP and matching behavior. Its metrics are confined to the test and never populate this catalog.
+The real sample has **zero reviewed images**, so the persisted status is **Not Evaluated**. The [reference audit](BKK_CCTV_REFERENCE_AUDIT.md) traced the inherited crop boxes to model predictions. The two completed crop-label batches supply type and color labels for selected predictions. Synthetic tests verify AP, matching, provenance checks, and empty-frame coverage in isolated test catalogs.
 
 ## Clean runner verification
 

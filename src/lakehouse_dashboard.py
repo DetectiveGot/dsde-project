@@ -126,10 +126,15 @@ def model_evaluation_view(lake):
     status = frame(lake, "model_status").iloc[0]
     st.subheader(status["status"])
     st.caption(f"{status['sample_images']} captures in the sample and {status['reviewed_images']} reviewed. "
-               "Evaluation uses the saved, filtered detections and explicitly reviewed annotations.")
+               "Detection metrics compare saved boxes with manually reviewed full frames.")
+    if status["status"] == "Not Evaluated":
+        st.info("Detection scores require full-frame annotations covering every visible target vehicle. "
+                "The inherited BKK_CCTV crop labels describe vehicle type and color on selected detections.")
     st.download_button("Download COCO annotation template", json.dumps(template(lake), indent=2),
                        "cctv-ground-truth-template.json", "application/json")
     if status["status"] == "Evaluated":
+        if not status["ground_truth_boxes"]:
+            st.info("The reviewed frames contain zero labeled vehicles. Average precision is undefined for this sample.")
         st.dataframe(frame(lake, "model_metrics"), hide_index=True, width="stretch")
         confusion = frame(lake, "model_confusion")
         st.subheader("Confusion matrix")

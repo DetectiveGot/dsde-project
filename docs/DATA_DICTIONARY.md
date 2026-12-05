@@ -20,6 +20,7 @@ Names below are qualified as `cctv.<layer>.<table>`. DuckLake tables are stored 
 | Gold `weather_comparison`, `weekday_comparison`, `road_class_composition`, `hour_vehicle` | Matched period rates with sample sizes, confirmed road-class vehicle shares, and clock-hour rates by class. |
 | Gold `data_quality`, `confidence_distribution` | Count, missingness, rejection, duplicate, constraint, coverage, rate, and reconciliation metrics. Confidence histograms are binned by YOLO class. |
 | Gold `model_sample`, `model_status`, `model_ground_truth`, `model_metrics`, `model_confusion`, `model_errors` | Stratified image paths linked to Silver, evaluation status, reviewed boxes, per-class and overall metrics, confusion counts, and FP/FN rows. Metric tables are empty before ground truth is reviewed. |
+| Gold `model_reviews` | One row per manually reviewed archive path with the image and annotation file SHA-256 and the labeled box count, including reviewed empty frames. |
 | Silver and Gold `build_state`, Gold `evaluation_state`, `quality_state` | Fingerprints for stage inputs and build revisions that permit no-op replays. |
 
 ## Source and compatibility files

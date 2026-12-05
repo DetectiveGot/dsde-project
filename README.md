@@ -61,7 +61,7 @@ uv run --no-project streamlit run traffic_dashboard.py
 
 ### Review detections
 
-In **Model Evaluation**, choose a sample camera and capture to inspect the saved boxes. Export the COCO template from the tab, annotate the visible vehicles, and mark an image `"reviewed": true` only after checking the entire image. Save it as `data/annotations/ground_truth.json` and run `uv run --no-project python -m src.model_evaluation`. A reviewed image may have zero vehicles. Real scores display **Not Evaluated** until ground truth is available. See the [annotation and metric rules](docs/DATA_VALIDATION.md#model-evaluation).
+In **Model Evaluation**, choose a sample camera and capture to inspect the saved boxes. Export a fresh COCO template and retain its image checksums. Annotate every visible target vehicle independently and mark the full frame `"reviewed": true` after review. A reviewed image may have zero vehicles. Fill the provenance fields in `info`, save the file as `data/annotations/ground_truth.json`, and run `uv run --no-project python -m src.model_evaluation`. The dashboard displays **Not Evaluated** until reviewed full-frame annotations are available. [Annotation and metric rules](docs/DATA_VALIDATION.md#model-evaluation) · [Inherited reference audit](docs/BKK_CCTV_REFERENCE_AUDIT.md)
 
 ### Reuse a prepared dataset
 

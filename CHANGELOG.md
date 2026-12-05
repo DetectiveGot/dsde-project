@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Audited the read-only BKK_CCTV reference, verified its crop label provenance, and added hash-bound full-frame review and coverage reporting to model evaluation.
 - Added a persistent PyDuckLake Bronze, Silver, and Gold catalog, including source revisions, SQL data-quality checks, model sample and COCO evaluation support, and grid-hour relationship metrics.
 - Made Gold the dashboard default and added the Lakehouse Explorer, Data Quality, Model Evaluation, and Relationships tabs.
 - Added a resumable root pipeline runner and a complete uv requirements file for building both independent dashboard datasets from course inputs.

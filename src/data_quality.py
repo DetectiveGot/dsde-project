@@ -20,7 +20,7 @@ def build(lake):
     gold = sql.execute("SELECT fingerprint FROM cctv.gold.build_state").fetchone()[0]
     evaluation = (sql.execute("SELECT fingerprint FROM cctv.gold.evaluation_state").fetchone()[0]
                   if lake.table_exists(("gold", "evaluation_state")) else None)
-    version = signature([2, gold, evaluation])
+    version = signature([3, gold, evaluation])
     tables = ("data_quality", "confidence_distribution")
     if stage_is_current(lake, "gold", version, tables, state="quality_state"):
         return False
@@ -104,6 +104,12 @@ def build(lake):
         record("gold", "camera_hour", "silver_gold_image_difference", expected_images - analyzed, expected_images)
         record("gold", "camera_hour", "silver_gold_detection_difference", boxes - aggregated, boxes)
         record("silver", "detections", "inference_reported_count_difference", reported_boxes - boxes, reported_boxes)
+        if lake.table_exists(("gold", "model_reviews")):
+            sample, reviewed = sql.execute("SELECT sample_images, reviewed_images FROM cctv.gold.model_status").fetchone()
+            empty_frames = sql.execute("SELECT count(*) FROM cctv.gold.model_reviews WHERE ground_truth_boxes=0").fetchone()[0]
+            record("gold", "model_reviews", "annotation_review_coverage", reviewed, sample,
+                   detail="Manually reviewed full frames")
+            record("gold", "model_reviews", "reviewed_empty_frames", empty_frames, reviewed)
         record("gold", "data_quality", "row_count", len(rows) + 2)
         record("gold", "quality_state", "row_count", 1)
         sql.register("quality_metric_rows", pa.Table.from_pylist(rows, schema=METRICS))

@@ -40,7 +40,8 @@ def fixture(root):
     ]
     csv_file(work / "inventory/manifest.csv",
              "camera_id,path,timestamp,decode_status,quality_status,reject_reason,width,height,size_bytes,sha256,decoded_sha256,mean_luminance,duplicate_of",
-             [("1", path, time, "ok", state, reason, 16, 16, 20, "x", "y", 70, duplicate)
+            [("1", path, time, "ok", state, reason, 16, 16, 20, hashlib.sha256(path.encode()).hexdigest(),
+              "y", 70, duplicate)
               for path, state, reason, time, duplicate in rows])
     (work / "inventory/inventory.json").write_text("{}", encoding="utf-8")
     csv_file(work / "inference/image_results.csv",
@@ -150,10 +151,11 @@ class LakehouseTest(unittest.TestCase):
                 self.assertEqual(next(w for w in app.metric if w.label == "Images analyzed").value, "2")
 
     def test_coco_ap_and_matching_use_reviewed_annotations(self):
-        image = {"id": 1, "file_name": "1/a.jpg", "width": 16, "height": 16, "reviewed": True}
+        image = {"id": 1, "file_name": "1/a.jpg", "width": 16, "height": 16, "reviewed": True, "sha256": "a" * 64}
         eligible = {"images": [image], "categories": [{"id": i, "name": name}
                     for name, i in model_evaluation.CATEGORY_IDS.items()]}
-        annotation = dict(eligible, annotations=[{"id": 1, "image_id": 1, "category_id": 1, "bbox": [1, 1, 8, 8]}])
+        annotation = dict(eligible, info={"annotation_source": "manual_full_frame", "review_notes": "Test fixture"},
+                          annotations=[{"id": 1, "image_id": 1, "category_id": 1, "bbox": [1, 1, 8, 8]}])
         images, truth = model_evaluation.load_reviewed(annotation, eligible)
         predictions = [dict(truth[0], confidence=.9), dict(truth[0], class_name="bus", confidence=.7)]
         metrics, confusion, errors = model_evaluation.evaluate(images, predictions, truth)
@@ -165,3 +167,44 @@ class LakehouseTest(unittest.TestCase):
         self.assertIn({"actual": "background", "predicted": "bus", "count": 1}, confusion)
         image["reviewed"] = False
         self.assertEqual(model_evaluation.load_reviewed(annotation, eligible), ([], []))
+
+    def test_evaluation_rejects_crop_provenance_and_bad_image_identity(self):
+        image = {"id": 1, "file_name": "1/a.jpg", "width": 16, "height": 16, "sha256": "a" * 64}
+        sample = {"images": [image], "categories": [{"id": i, "name": name}
+                  for name, i in model_evaluation.CATEGORY_IDS.items()]}
+        annotation = dict(sample, images=[dict(image, reviewed=True)], annotations=[])
+        for source in ("", "model_crop"):
+            annotation["info"] = {"annotation_source": source, "review_notes": "Test fixture"}
+            with self.assertRaisesRegex(ValueError, "manual_full_frame"):
+                model_evaluation.load_reviewed(annotation, sample)
+        annotation["info"]["annotation_source"] = "manual_full_frame"
+        annotation["images"][0]["sha256"] = "b" * 64
+        with self.assertRaisesRegex(ValueError, "SHA-256"):
+            model_evaluation.load_reviewed(annotation, sample)
+        annotation["images"][0]["sha256"] = image["sha256"]
+        box = {"id": 1, "image_id": 1, "category_id": 1, "bbox": [1, 1, 8, 8]}
+        annotation["annotations"] = [box, dict(box, id=2)]
+        with self.assertRaisesRegex(ValueError, "duplicate ground-truth boxes"):
+            model_evaluation.load_reviewed(annotation, sample)
+
+    def test_reviewed_empty_frame_is_logged_and_counted_without_truth_boxes(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            metadata, work = fixture(root)
+            with open_lake(root / "lake", create=True) as lake:
+                populate(lake, metadata, work)
+                annotation = model_evaluation.template(lake)
+                annotation["info"] = {"annotation_source": "manual_full_frame", "review_notes": "Test fixture"}
+                frame = next(row for row in annotation["images"] if row["file_name"] == "1/zero.jpg")
+                frame["reviewed"] = True
+                path = root / "annotations.json"
+                path.write_text(json.dumps(annotation), encoding="utf-8")
+                self.assertTrue(model_evaluation.build(lake, path))
+                self.assertTrue(data_quality.build(lake))
+                sql = lake.connection
+                self.assertEqual(sql.execute("SELECT path,image_sha256,ground_truth_boxes FROM cctv.gold.model_reviews")
+                                 .fetchall(), [("1/zero.jpg", frame["sha256"], 0)])
+                self.assertEqual(sql.execute("SELECT value,denominator FROM cctv.gold.data_quality "
+                                             "WHERE metric='annotation_review_coverage'").fetchone(), (1, 2))
+                self.assertEqual(sql.execute("SELECT ap50,ap50_95 FROM cctv.gold.model_metrics WHERE vehicle_class='All'")
+                                 .fetchone(), (None, None))

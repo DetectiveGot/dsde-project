@@ -3,6 +3,7 @@
 import argparse
 from collections import Counter, defaultdict
 from contextlib import redirect_stdout
+import hashlib
 from io import StringIO
 import json
 import math
@@ -11,7 +12,7 @@ from pathlib import Path
 import numpy as np
 import pyarrow as pa
 
-from src.cctv_ingest import ROOT, file_digest
+from src.cctv_ingest import ROOT
 from src.lakehouse import LAKE_DIR, commit, open_lake, replace, save_stage, signature, stage_is_current
 
 
@@ -20,7 +21,9 @@ CLASSES = ("car", "motorcycle", "truck", "bus")
 CATEGORY_IDS = {name: index for index, name in enumerate(CLASSES, 1)}
 IOU = .5
 CONFIDENCE = .15
-TABLES = ("model_sample", "model_status", "model_metrics", "model_confusion", "model_errors", "model_ground_truth")
+REVIEW_SOURCE = "manual_full_frame"
+TABLES = ("model_sample", "model_status", "model_metrics", "model_confusion", "model_errors", "model_ground_truth",
+          "model_reviews")
 COORDINATES = [(key, pa.float64()) for key in ("x1", "y1", "x2", "y2")]
 
 
@@ -51,18 +54,21 @@ def sample_captures(lake):
 
 def template(lake):
     rows = lake.connection.execute("""
-        SELECT path, width, height FROM cctv.gold.model_sample ORDER BY camera_id,date,hour,path
+        SELECT s.path, s.width, s.height, i.sha256 FROM cctv.gold.model_sample s
+        JOIN cctv.silver.images i USING(path) ORDER BY s.camera_id,s.date,s.hour,s.path
     """).fetchall()
     return {
-        "images": [{"id": n, "file_name": path, "width": width, "height": height, "reviewed": False}
-                   for n, (path, width, height) in enumerate(rows, 1)],
+        "info": {"annotation_source": "", "review_notes": ""},
+        "images": [{"id": n, "file_name": path, "width": width, "height": height,
+                    "sha256": sha256, "reviewed": False}
+                   for n, (path, width, height, sha256) in enumerate(rows, 1)],
         "categories": [{"id": category, "name": name} for name, category in CATEGORY_IDS.items()],
         "annotations": [],
     }
 
 
 def load_reviewed(document, eligible):
-    """Read explicitly reviewed sample images, including verified empty scenes."""
+    """Read reviewed full frames bound to the inference inventory, including empty scenes."""
     expected = {row["file_name"]: row for row in eligible["images"]}
     category_map = {row["id"]: row["name"].strip().lower() for row in document["categories"]}
     if len(category_map) != len(document["categories"]) or len(category_map) != len(CLASSES) or set(category_map.values()) != set(CLASSES):
@@ -78,8 +84,18 @@ def load_reviewed(document, eligible):
         manifest[image["id"]] = image
         paths.add(path)
     reviewed = {key: image for key, image in manifest.items() if image.get("reviewed") is True}
+    if reviewed:
+        info = document.get("info")
+        if (not isinstance(info, dict) or info.get("annotation_source") != REVIEW_SOURCE or
+                not isinstance(info.get("review_notes"), str) or not info["review_notes"].strip()):
+            raise ValueError("Reviewed images require manual_full_frame provenance and review notes in COCO info.")
+        for image in reviewed.values():
+            sha256 = expected[image["file_name"]].get("sha256")
+            if not sha256 or image.get("sha256") != sha256:
+                raise ValueError("Reviewed image SHA-256 must match the inference inventory.")
     ground = []
     used = set()
+    reviewed_boxes = set()
     for row in document["annotations"]:
         if row["id"] in used or row["image_id"] not in manifest or row["category_id"] not in category_map:
             raise ValueError("An annotation has a duplicate ID or an unknown image or category.")
@@ -91,6 +107,10 @@ def load_reviewed(document, eligible):
                 x+w > image["width"] or y+h > image["height"] or row.get("iscrowd", 0) != 0):
             raise ValueError("Ground-truth boxes must be finite, in bounds, positive-area, and individual vehicles.")
         if row["image_id"] in reviewed:
+            box_key = (row["image_id"], x, y, w, h)
+            if box_key in reviewed_boxes:
+                raise ValueError("Reviewed images cannot contain duplicate ground-truth boxes.")
+            reviewed_boxes.add(box_key)
             ground.append({"path": image["file_name"], "class_name": category_map[row["category_id"]],
                            "x1": x, "y1": y, "x2": x+w, "y2": y+h})
     return list(reviewed.values()), ground
@@ -201,15 +221,16 @@ def write_rows(lake, table, rows, fields):
 
 
 def build(lake, annotation_path=ANNOTATIONS):
-    available = annotation_path if annotation_path and annotation_path.is_file() else None
+    payload = annotation_path.read_bytes() if annotation_path and annotation_path.is_file() else None
     gold = lake.connection.execute("SELECT fingerprint FROM cctv.gold.build_state").fetchone()[0]
-    version = signature([1, gold, file_digest(available) if available else None])
+    annotation_digest = hashlib.sha256(payload).hexdigest() if payload is not None else None
+    version = signature([2, gold, annotation_digest])
     if stage_is_current(lake, "gold", version, TABLES, state="evaluation_state"):
         return False
     with commit(lake, "Gold evaluation sample and ground-truth metrics"):
         sample_captures(lake)
         selected = template(lake)
-        images, ground = load_reviewed(json.loads(available.read_text(encoding="utf-8")), selected) if available else ([], [])
+        images, ground = load_reviewed(json.loads(payload), selected) if payload is not None else ([], [])
         predictions = []
         if images:
             relation = lake.connection
@@ -234,6 +255,13 @@ def build(lake, annotation_path=ANNOTATIONS):
         fields = [("path", pa.string()), ("class_name", pa.string()), *COORDINATES]
         write_rows(lake, "model_errors", errors, fields + [("error", pa.string()), ("confidence", pa.float64())])
         write_rows(lake, "model_ground_truth", ground, fields)
+        boxes_by_image = Counter(row["path"] for row in ground)
+        write_rows(lake, "model_reviews",
+                   [{"path": row["file_name"], "image_sha256": row["sha256"],
+                     "annotation_sha256": annotation_digest, "ground_truth_boxes": boxes_by_image[row["file_name"]]}
+                    for row in images],
+                   [("path", pa.string()), ("image_sha256", pa.string()), ("annotation_sha256", pa.string()),
+                    ("ground_truth_boxes", pa.int64())])
         save_stage(lake, "gold", version, state="evaluation_state")
     return True
 
