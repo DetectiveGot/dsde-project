@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a persistent PyDuckLake Bronze, Silver, and Gold catalog, including source revisions, SQL data-quality checks, model sample and COCO evaluation support, and grid-hour relationship metrics.
+- Made Gold the dashboard default and added the Lakehouse Explorer, Data Quality, Model Evaluation, and Relationships tabs.
 - Added a resumable root pipeline runner and a complete uv requirements file for building both independent dashboard datasets from course inputs.
 - Added Rainy and Dry filtering for enriched datasets and a matched weather comparison chart with image and camera-hour counts.
 - Established shared agent instructions, provenance, validation, architecture, and submission documentation.

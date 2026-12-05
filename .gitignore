@@ -8,6 +8,7 @@ __pycache__/
 
 # Virtual environment
 .venv/
+.venv-lakehouse/
 venv/
 env/
 
@@ -34,6 +35,8 @@ data/processed/
 data/bronze/
 data/silver/
 data/gold/
+data/lakehouse/
+data/annotations/
 cctv_images/
 cctv_images.zip
 detections_full_yolo26l.csv

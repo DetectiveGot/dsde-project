@@ -2,4 +2,7 @@ pandas>=2.2,<4
 streamlit>=1.51,<2
 altair>=5.5,<7
 pydeck>=0.9,<1
+duckdb==1.5.6
+pyducklake==1.0.19
+pyarrow>=18,<27
 tzdata

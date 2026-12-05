@@ -97,7 +97,11 @@ def detection_images(processed, independent=False):
 
 def camera_metadata(path, roads_path=None):
     columns = ["camera_id", "camera_name", "location_en", "location_detail_en", "latitude", "longitude"]
-    cameras = read_csv(path, columns)
+    return assign_camera_roads(read_csv(path, columns), roads_path)
+
+
+def assign_camera_roads(cameras, roads_path=None, *, restrict_to_scope=False):
+    cameras = cameras.copy()
     if cameras["camera_id"].isna().any() or cameras["camera_id"].duplicated().any():
         raise ValueError("Camera metadata must have one row per camera ID.")
 
@@ -111,6 +115,8 @@ def camera_metadata(path, roads_path=None):
     if roads_path is not None:
         roads = read_csv(roads_path, ["camera_id", "road"])
         roads["road"] = roads["road"].str.strip()
+        if restrict_to_scope:
+            roads = roads.loc[roads["camera_id"].isin(cameras["camera_id"])]
         if (roads["camera_id"].isna().any() or roads["camera_id"].duplicated().any()
                 or not roads["camera_id"].isin(cameras["camera_id"]).all()
                 or roads["road"].isna().any() or roads["road"].eq("").any()):

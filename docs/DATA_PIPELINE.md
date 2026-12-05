@@ -2,13 +2,34 @@
 
 ## One-command independent build
 
-With the official images, camera metadata, and pinned model in their [required locations](../README.md#run-locally), run `uv run python run_pipeline.py` after installing `requirements-pipeline.txt`. The runner calls the existing inventory, inference, validation, provider, aggregation, and enrichment code. It builds the two independent dashboard CSVs from raw inputs and live provider responses.
+Use the requirements-based uv environment from the repository root. The `--no-project` flag leaves any separate local uv project configuration out of this workflow.
+
+```powershell
+uv venv
+uv pip install -r requirements-pipeline.txt
+uv run --no-project python run_pipeline.py
+uv run --no-project streamlit run traffic_dashboard.py
+```
+
+The runner expects `data/raw/cctv_info.csv`, `data/raw/cctv_images/`, and `models/yolo26l.pt`. It prepares and validates the archive and provider responses before committing the DuckLake layers. The dashboard reads `cctv.gold.camera_hour` by default. The prior prepared CSVs stay available in the dataset selector.
 
 The default state directory is `data/interim/pipeline/`. The runner saves input fingerprints and an inventory receipt, reuses the inference SQLite checkpoint, and retains checksum-verified responses from providers that have already succeeded. Repeat the command with the same inputs and settings to resume. After an input change, use a new work directory under `data/interim/`. The inventory tracks captures whose filename time is invalid. Camera-hour coverage uses timestamped captures from the validated manifest.
 
-The runner stages the dashboard artifacts before publishing them to `data/processed/traffic_analysis/`. The enriched file has a companion provider provenance JSON and a road crosswalk CSV. A provider failure stops publication and leaves the completed inference checkpoint ready for retry. The existing dashboard artifacts remain available throughout staging.
+The catalog is `data/lakehouse/catalog.ducklake`, with Parquet data under `data/lakehouse/parquet/`. To import a completed run, pass its directory with `--prepared-dir`. It must include `inputs.json`, `inventory/`, `inference/`, and verified snapshots under `external/`. The runner checks the supplied input fingerprint and output digests before reusing the saved detections. It reads the prepared directory in place. Use `--lake-dir` for a separate catalog and set `CCTV_LAKE_DIR` to that directory when starting Streamlit.
 
-## Individual stages
+```powershell
+uv run --no-project python run_pipeline.py --prepared-dir data/interim/pipeline
+uv run --no-project python -m src.lakehouse
+uv run --no-project python -m src.data_quality
+uv run --no-project python -m src.model_evaluation
+uv run --no-project python -m src.relationship_analysis
+```
+
+Source identity is the logical source name plus the file's SHA-256. Bronze retains prior revisions and uses an active source map. Silver and Gold reuse their completed fingerprints when upstream data is unchanged. A provider failure leaves the inference checkpoint ready for retry. Keep the catalogue and its Parquet directory together, and close the dashboard before moving or copying them.
+
+## Source and CSV compatibility commands
+
+These entry points run in the same installed environment. Prefix each Python command with `uv run --no-project`.
 
 | Stage | Input and output | Current command or gap |
 | --- | --- | --- |
@@ -22,7 +43,7 @@ The baseline build never opens the images to run YOLO. The `--source-dir` option
 
 ## Independent pilot
 
-1. Install `requirements-inference.txt` in Python 3.12. The inference CLI defaults to CPU even if the environment has CUDA wheels. Copy the SHA-256-verified [official model asset](https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26l.pt) to `models/yolo26l.pt`.
+1. Complete the uv setup above. The inference CLI defaults to CPU even if the environment has CUDA wheels. Copy the SHA-256-verified [official model asset](https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26l.pt) to `models/yolo26l.pt`.
 2. The recorded CPU pilot used the original byte-checksum inventory in `data/interim/inventory/`. Use the reviewed inventory below for new runs. Its additional pixel check may reject pilot captures that the original accepted.
 3. For the documented sample use `python -m src.cctv_inference --camera 277 --camera 126 --camera 112 --camera 150 --camera 206 --camera 939 --pilot-per-camera 6 --low-light-extra 4 --output-dir data/interim/runs/yolo26l-pilot-01`.
 4. Run `python -m src.review_pilot --run-dir data/interim/runs/yolo26l-pilot-01`. Supply `--legacy-counts` optionally to compare image-level counts with the matched legacy manifest.
@@ -34,11 +55,10 @@ The baseline build never opens the images to run YOLO. The `--source-dir` option
 With Python 3.12 on Windows x64, the pipeline requirements install the pinned PyTorch and TorchVision CUDA 12.8 wheels. A compatible NVIDIA driver enables GPU inference. The [PyTorch version matrix](https://pytorch.org/get-started/previous-versions/) lists other builds.
 
 ```powershell
-python -m pip install -r requirements-pipeline.txt
-python -c "import torch; print(torch.__version__, torch.cuda.get_device_name(0)); print(torch.ones(2, device='cuda').sum().item())"
-python -m src.cctv_ingest --output-dir data/interim/inventory-reviewed --workers 8
-python -m src.cctv_inference --inventory-dir data/interim/inventory-reviewed --pilot-per-camera 3 --device 0 --batch 8 --half --output-dir data/interim/runs/yolo26l-gpu-check
-python -m src.cctv_inference --inventory-dir data/interim/inventory-reviewed --full --device 0 --batch 8 --half --output-dir data/interim/runs/yolo26l-full-01
+uv run --no-project python -c "import torch; print(torch.__version__, torch.cuda.is_available())"
+uv run --no-project python -m src.cctv_ingest --output-dir data/interim/inventory-reviewed --workers 8
+uv run --no-project python -m src.cctv_inference --inventory-dir data/interim/inventory-reviewed --pilot-per-camera 3 --device 0 --batch 8 --half --output-dir data/interim/runs/yolo26l-gpu-check
+uv run --no-project python -m src.cctv_inference --inventory-dir data/interim/inventory-reviewed --full --device 0 --batch 8 --half --output-dir data/interim/runs/yolo26l-full-01
 ```
 
 The inventory maintains raw-file and decoded RGB checksums. Within each camera it retains the first usable copy of a pixel-identical frame by archive timestamp. Later copies remain in the inventory and acquire a rejection reason and a link to the retained capture. Low luminance alone does not exclude a decodable image.
@@ -48,12 +68,12 @@ Repeat the full command with the same settings and output directory to resume. S
 Proceed with the camera-hour build after the full validation command succeeds. Collect or transfer the three verified provider snapshots before enrichment. Use the same reviewed road assignments for aggregation and enrichment.
 
 ```powershell
-python -m src.validate_inference --inventory-dir data/interim/inventory-reviewed --run-dir data/interim/runs/yolo26l-full-01
-python -m src.traffic_analysis --run-dir data/interim/runs/yolo26l-full-01 --images-dir data/raw/cctv_images --roads docs/reviewed_roads.csv --output data/processed/traffic_analysis/camera_hour_independent.csv.gz
-python -m src.enrich_traffic --input data/processed/traffic_analysis/camera_hour_independent.csv.gz --inventory-dir data/interim/inventory-reviewed --roads docs/reviewed_roads.csv --output data/processed/traffic_analysis/camera_hour_independent_external.csv.gz
-python -m src.traffic_insights --dataset data/processed/traffic_analysis/camera_hour_independent_external.csv.gz
-python -m unittest discover -s tests -v
-python -m streamlit run traffic_dashboard.py
+uv run --no-project python -m src.validate_inference --inventory-dir data/interim/inventory-reviewed --run-dir data/interim/runs/yolo26l-full-01
+uv run --no-project python -m src.traffic_analysis --run-dir data/interim/runs/yolo26l-full-01 --images-dir data/raw/cctv_images --roads docs/reviewed_roads.csv --output data/processed/traffic_analysis/camera_hour_independent.csv.gz
+uv run --no-project python -m src.enrich_traffic --input data/processed/traffic_analysis/camera_hour_independent.csv.gz --inventory-dir data/interim/inventory-reviewed --roads docs/reviewed_roads.csv --output data/processed/traffic_analysis/camera_hour_independent_external.csv.gz
+uv run --no-project python -m src.traffic_insights --dataset data/processed/traffic_analysis/camera_hour_independent_external.csv.gz
+uv run --no-project python -m unittest discover -s tests -v
+uv run --no-project streamlit run traffic_dashboard.py
 ```
 
 ## Package verification

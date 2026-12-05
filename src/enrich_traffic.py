@@ -50,7 +50,7 @@ def road_crosswalk(cameras, roads):
     bounds = np.asarray([
         [min(lat for lat, _ in road["geometry"]), min(lon for _, lon in road["geometry"]),
          max(lat for lat, _ in road["geometry"]), max(lon for _, lon in road["geometry"])] for road in roads
-    ])
+    ]).reshape(-1, 4)
     rows = []
     for camera in cameras.itertuples(index=False):
         lat, lon = camera.latitude, camera.longitude

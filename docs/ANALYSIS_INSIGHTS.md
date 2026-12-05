@@ -1,5 +1,18 @@
 # Analysis insights
 
+## Gold relationship analysis
+
+The full catalog aggregates weather relationships to **111 observed ERA5 grid hours**. For each camera and clock hour, the calculation subtracts that camera's mean detection rate for the clock hour across observed dates. Each grid-hour value is the mean of those camera-level differences. This accounts for unequal image counts within a camera-hour and keeps shared weather readings at their actual grid grain.
+
+| Comparison with the normalized rate | Grid hours | Pearson | Spearman |
+| --- | ---: | ---: | ---: |
+| Precipitation | 111 | −0.216 | −0.242 |
+| Temperature | 111 | 0.218 | 0.074 |
+
+Gold stores the complete pairwise matrices in `correlations`. Each coefficient uses complete pairs and becomes null for constant variables. The observed hours form a single, potentially autocorrelated week. These descriptive relationships support reviewing changes in camera visibility and sampled vehicle presence. They cannot establish weather effects or traffic flow.
+
+The confirmed-road composition covers 64 cameras. The hour-by-class heatmap uses detections per analyzed image with equal weight per observed camera-hour. Gold's matched periods reproduce the full independent findings below.
+
 ## Independent full archive
 
 The August 25–31, 2026 analysis uses independently generated YOLO26l detections from 60,331 images across 100 cameras. The 10,580 observed camera-hours include zero-detection images. Rates weight each observed camera-date-hour equally unless stated otherwise. Use the **Enriched independent full archive** dataset in the dashboard.

@@ -1,3 +1,4 @@
 -r requirements-inference.txt
 pypdf>=6,<7
 numpy>=1.26,<3
+pycocotools==2.0.11
