@@ -8,6 +8,8 @@ The reviewed manifest is `data/interim/inventory-reviewed/manifest.csv`. Full in
 
 The pipeline implementation milestone is local commit `948c0f1`. The completed results passed 25 automated tests, Streamlit AppTest across all six saved dataset options, combined filters, an empty period, and local HTTP health. Browser preview was unavailable, and a second physical machine has yet to run the full pipeline. A prior clean clone smoke-tested the saved pilot workflow at GitHub commit `10b9434c5645b544a21ae43c0856ec0e5438361eef05800695e219ee0413b143`.
 
+The dashboard weather update passed 27 automated tests. Saved-artifact checks verified all three weather choices on each enriched scope and confirmed that the corresponding non-enriched scopes omit the control. The Insights comparison retains both conditions within the other selections. See the [dashboard weather instructions](../README.md#filter-by-weather).
+
 For a fresh checkout, use SHA-256-capable Git with the authorized dsde-project repository. The existing SHA-1 workspace publishes through a SHA-256 checkout of the same verified remote. Compare trees and check upstream ancestry before pushing fast-forwards. GitHub's default branch is `main`.
 
 The December 6 submission checklist remains open for the presentation PDF, video, Google Drive permissions, myCourseVille link, Discord post, and signed-out verification. See [requirements](PROJECT_REQUIREMENTS.md).

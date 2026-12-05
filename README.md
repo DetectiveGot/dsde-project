@@ -1,6 +1,6 @@
 # Bangkok Vehicle Traffic Pattern Analysis
 
-The dashboard explores vehicle detections in CCTV snapshots across Bangkok. All timestamps use Bangkok local time (UTC+7). Filter dates, hours, weekdays, roads, cameras, and vehicle labels from the sidebar. Filters apply across the dashboard.
+The dashboard explores vehicle detections in CCTV snapshots across Bangkok. All timestamps use Bangkok local time (UTC+7). Filter dates, hours, weekdays, roads, cameras, and vehicle labels from the sidebar. Enriched datasets also offer a weather filter.
 
 Shared instructions are in [AGENTS.md](AGENTS.md). See the [project status](docs/PROJECT_STATUS.md), [architecture](docs/ARCHITECTURE.md), [pipeline](docs/DATA_PIPELINE.md), [sources](docs/DATA_SOURCES.md), and [handoff](docs/HANDOFF.md) for implementation and provenance.
 
@@ -11,11 +11,17 @@ Shared instructions are in [AGENTS.md](AGENTS.md). See the [project status](docs
 | Temporal Analysis | Chronological hourly and daily lines, peak observation periods, date and road heatmaps on a shared color scale, and matched-day profiles on a shared vertical scale. |
 | Road and Vehicle Analysis | 100% composition bars, the most observed labels on each road, distributions of camera-hour averages, and downloadable breakdowns. |
 | Coverage | Analyzed images, zero-detection images, observed camera-hours, and archive coverage. |
-| Insights | Filtered composition and matched time, weekend, and wet/dry comparisons with sample sizes and limitations. |
+| Insights | Filtered composition and matched time and weekend comparisons. Enriched datasets also show a rainy/dry comparison chart and sample counts. |
 
 The **Dataset** selector keeps inherited results, the independent pilot, and the independently processed full archive in separate scopes. It lists prepared and enriched artifacts available in the checkout. The inherited baseline is the default when present.
 
 Select **Enriched independent full archive** for the validated independent analysis. It includes 60,331 analyzed images and 571,434 detections from 100 cameras. The archive inventory includes 988 excluded exact-pixel repeats. See the [full-run commands](docs/DATA_PIPELINE.md#independent-full-archive) and [findings](docs/ANALYSIS_INSIGHTS.md#independent-full-archive).
+
+### Filter by weather
+
+Choose an enriched dataset, then select **All weather**, **Rainy**, or **Dry** in the sidebar. Rainy hours have at least 0.1 mm of precipitation in the shared Open-Meteo ERA5 grid near Bangkok. Dry hours have a measured value below 0.1 mm. All weather includes unavailable readings.
+
+The selection applies to the overview, map, time and road charts, CSV export, coverage, and other findings. In **Insights**, **Rainy vs. dry grid hours** shows both conditions for the selected dates, hours, weekdays, roads, cameras, and vehicle types. It compares camera and clock-hour pairs observed under both conditions and gives each pair equal weight.
 
 ## Run locally
 

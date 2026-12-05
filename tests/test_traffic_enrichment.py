@@ -4,10 +4,15 @@ import pandas as pd
 
 from src.enrich_traffic import join_providers, road_crosswalk
 from src.traffic_analysis import UNKNOWN_ROAD
-from src.traffic_insights import findings
+from src.traffic_insights import findings, rainy_hours
 
 
 class TrafficEnrichmentTest(unittest.TestCase):
+    def test_weather_classification_keeps_unknown_separate_from_dry(self):
+        readings = pd.Series([0, .09, .1, .4, None], dtype="Float64")
+        expected = pd.Series([False, False, True, True, pd.NA], dtype="boolean")
+        pd.testing.assert_series_equal(rainy_hours(readings), expected)
+
     def test_road_crosswalk_requires_an_official_name_match(self):
         cameras = pd.DataFrame({"camera_id": ["1", "2"], "latitude": [13.7, 13.7], "longitude": [100.5, 100.5],
                                 "road": ["Sam Sen Road", UNKNOWN_ROAD]})

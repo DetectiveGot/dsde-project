@@ -11,7 +11,7 @@ from src.traffic_analysis import (
     DEFAULT_OUTPUT, DETAIL_PREFIX, EQUAL_HOURS, EQUAL_IMAGES, UNKNOWN_ROAD, YOLO_COLUMNS,
     matched_camera_hours, summarize, type_mix,
 )
-from src.traffic_insights import findings
+from src.traffic_insights import RAIN_THRESHOLD_MM, findings, rain_comparison, rainy_hours
 from src.traffic_visualization import (
     HOUR, HOURS_TOOLTIP, IMAGES_TOOLTIP, MAP_MAX_RADIUS, OUTSIDE_SELECTION, RATE, SEQUENTIAL,
     camera_map, chart_style, composition_chart, filter_cells, format_metric, hour_heatmap,
@@ -293,6 +293,22 @@ def insight_rows(records, title="Period"):
                  hide_index=True, width="stretch")
 
 
+def weather_comparison(cells, types):
+    st.subheader("Rainy vs. dry grid hours")
+    st.caption(f"Rainy is at least {RAIN_THRESHOLD_MM:g} mm of precipitation in the shared Open-Meteo ERA5 grid. "
+               "This comparison shows both conditions within the other selected filters. Missing weather is excluded.")
+    result = rain_comparison(cells, types)
+    if result is None:
+        st.info("The comparison needs analyzed images on rainy and dry dates for the same camera and clock hour.")
+        return
+    rows = pd.DataFrame(result["periods"]).replace({"period": {"Wet grid hour": "Rainy", "Dry grid hour": "Dry"}})
+    bars = rows.rename(columns={"detections_per_image": "vehicles_per_image", "camera_hours": "observed_camera_hours"})
+    render(rate_bars(bars, "period", "Weather", rate_ceiling(bars["vehicles_per_image"]), selection_color(types)))
+    insight_rows(rows, "Weather")
+    st.caption(f"{format_metric(result['matched_camera_clock_hours'])} camera and clock-hour pairs contribute equally. "
+               "The grid describes shared weather exposure. Camera visibility and detection errors can affect the difference.")
+
+
 def insights(cells, types):
     st.subheader("Findings for the selected scope")
     if not cells["images"].gt(0).any():
@@ -333,13 +349,6 @@ def insights(cells, types):
     else:
         st.info("Weekday and weekend dates need a common set of observed camera-hours.")
 
-    rain = evidence["rain_comparison"]
-    if rain:
-        st.markdown("**How do detections compare in wet and dry grid hours?**")
-        insight_rows(rain["periods"])
-        st.caption(f"Wet is at least {rain['rain_threshold_mm']} mm in the shared ERA5 grid. "
-                   f"{format_metric(rain['matched_camera_clock_hours'])} camera and clock-hour pairs have both conditions. "
-                   "Use the comparison to choose images for visibility checks. Images share grid exposures and the result cannot establish a rain effect.")
     if evidence["verified_road_classes"]:
         st.markdown("**How do views on corroborated road classes compare?**")
         insight_rows(evidence["verified_road_classes"], "OSM road class")
@@ -378,6 +387,7 @@ def main():
         st.info("Independent pilot sample. Its coverage and counts describe the selected pilot captures only.")
 
     data = load_cells(path, path.stat().st_mtime_ns)
+    has_weather = "precipitation" in data
     cameras = data[LOCATION_FIELDS].drop_duplicates("camera_id")
     first, last = date.fromisoformat(data["date"].min()), date.fromisoformat(data["date"].max())
     active_hours = data.loc[data["images"].gt(0) | data["raw_images"].fillna(0).gt(0), "hour"]
@@ -389,6 +399,11 @@ def main():
         hour_range = st.slider("Hour of day (Bangkok)", 0, 23, default_hours)
         weekdays = st.multiselect("Days of week", sorted(data["weekday"].unique()),
                                   format_func=lambda day: day_name[day], placeholder="All days")
+        weather = "All weather"
+        if has_weather:
+            weather = st.selectbox("Weather", ["All weather", "Rainy", "Dry"],
+                                   help=f"Rainy is at least {RAIN_THRESHOLD_MM:g} mm of hourly ERA5 precipitation. "
+                                        "Dry is below that threshold. Only All weather includes missing readings.")
         roads_selected = st.multiselect("Roads", sorted(cameras["road"].unique()), placeholder="All roads")
         options = cameras[cameras["road"].isin(roads_selected)] if roads_selected else cameras
         cameras_selected = st.multiselect("Cameras", sorted(options["camera_id"]), placeholder="All matching cameras",
@@ -403,20 +418,37 @@ def main():
     if not scope or len(scope) != 2:
         st.info("Choose a start and an end date.")
         return
-    cells = filter_cells(data, scope, hour_range, weekdays, roads_selected, cameras_selected)
-    if cells.empty:
+    scope_cells = filter_cells(data, scope, hour_range, weekdays, roads_selected, cameras_selected)
+    if scope_cells.empty:
         st.info("No dates and cameras match these filters. Adjust the date, day of week, or location selection.")
         return
 
+    cells = scope_cells
+    if weather != "All weather":
+        cells = scope_cells.loc[rainy_hours(scope_cells["precipitation"]).eq(weather == "Rainy")]
     days = ", ".join(day_abbr[index] for index in sorted(weekdays))
     day_scope = f" · {days}" if weekdays else ""
+    weather_scope = f" · {weather}" if has_weather else ""
     start, end = scope
-    st.caption(f"{start:%d %b %Y} – {end:%d %b %Y} · {hour_range[0]:02d}:00–{hour_range[1]:02d}:59{day_scope} · {weighting}")
-    if not cells["images"].gt(0).any():
+    st.caption(f"{start:%d %b %Y} – {end:%d %b %Y} · {hour_range[0]:02d}:00–{hour_range[1]:02d}:59"
+               f"{day_scope}{weather_scope} · {weighting}")
+    if cells.empty:
+        st.warning("No camera-hours match this weather selection.")
+    elif not cells["images"].gt(0).any():
         st.warning("No analyzed images match these filters. Coverage shows the available sampling information.")
     if view != "YOLO classes":
         st.caption(f"{cells['accepted_labels'].sum():,} of {cells['vehicles'].sum():,} detections have accepted detailed "
                    "labels in this scope. The remaining detections use their YOLO classes.")
+
+    summary_tab, spatial_tab, time_tab, road_tab, coverage_tab, insights_tab = st.tabs(
+        ["Overview", "Spatial Analysis", "Temporal Analysis", "Road and Vehicle Analysis", "Coverage", "Insights"]
+    )
+    with insights_tab:
+        if has_weather:
+            weather_comparison(scope_cells, types)
+        insights(cells, types)
+    if cells.empty:
+        return
 
     color = selection_color(types)
     camera_stats = summarize(cells, ["camera_id"], types, weighting).merge(cameras, on="camera_id", validate="one_to_one")
@@ -425,9 +457,6 @@ def main():
     roads = roads.sort_values(["vehicles_per_image", "road"], ascending=[False, True])
     map_scale = rate_ceiling(data["vehicles"].div(data["images"].where(data["images"].gt(0))))
 
-    summary_tab, spatial_tab, time_tab, road_tab, coverage_tab, insights_tab = st.tabs(
-        ["Overview", "Spatial Analysis", "Temporal Analysis", "Road and Vehicle Analysis", "Coverage", "Insights"]
-    )
     with summary_tab:
         overview(cells, types, weighting)
     with spatial_tab:
@@ -438,8 +467,6 @@ def main():
         road_analysis(cells, roads, types, weighting)
     with coverage_tab:
         coverage(cells)
-    with insights_tab:
-        insights(cells, types)
 
 
 if __name__ == "__main__":

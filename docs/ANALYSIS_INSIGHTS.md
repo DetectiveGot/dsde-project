@@ -16,6 +16,8 @@ The August 25–31, 2026 analysis uses independently generated YOLO26l detection
 
 Reproduce the results with `python -m src.traffic_insights --dataset data/processed/traffic_analysis/camera_hour_independent_external.csv.gz`. Add `--vehicle Motorcycle` for its matched results. For the truck rankings, use `summarize()` with `["road"]`, `["yolo:Truck"]`, and equal camera-hour weighting after limiting to roads with at least two observed cameras. The [validation notes](DATA_VALIDATION.md) describe the frozen-frame exclusions, camera-clock offsets, and model errors. Snapshot detections describe sampled views and can count the same vehicle repeatedly.
 
+In the dashboard, **Weather** filters the analytical views and downloads by grid exposure. The **Rainy vs. dry grid hours** chart in Insights uses the same date, hour, weekday, road, camera, and vehicle selections and displays both weather conditions. Its image counts describe the matched sample. The full archive weather filter returns 28,508 rainy and 31,823 dry images before matching.
+
 ## Inherited baseline
 
 The inherited results use `data/processed/traffic_analysis/camera_hour.csv.gz` and the matching enriched baseline file. They remain independently selectable for comparison.

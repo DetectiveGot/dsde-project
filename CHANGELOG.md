@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added Rainy and Dry filtering for enriched datasets and a matched weather comparison chart with image and camera-hour counts.
 - Established shared agent instructions, provenance, validation, architecture, and submission documentation.
 - Added official camera intake and a decode- and checksum-validated Bangkok-local image inventory.
 - Added reproducible OpenStreetMap, Open-Meteo, and Bank of Thailand collectors with raw-response provenance and schema checks.

@@ -12,6 +12,11 @@ from src.traffic_analysis import DEFAULT_OUTPUT, EQUAL_HOURS, YOLO_COLUMNS, matc
 RAIN_THRESHOLD_MM = 0.1
 
 
+def rainy_hours(precipitation):
+    """Classify measured grid hours while preserving unavailable readings."""
+    return precipitation.ge(RAIN_THRESHOLD_MM).astype("boolean").where(precipitation.notna())
+
+
 def observation_summary(cells, group, classes):
     stats = summarize(cells, [group], classes, EQUAL_HOURS)
     records = []
@@ -50,7 +55,7 @@ def rain_comparison(cells, classes):
     if "precipitation" not in cells:
         return None
     observed = cells[cells["images"].gt(0) & cells["precipitation"].notna()].copy()
-    observed["period"] = observed["precipitation"].ge(RAIN_THRESHOLD_MM).map({True: "Wet grid hour", False: "Dry grid hour"})
+    observed["period"] = rainy_hours(observed["precipitation"]).map({True: "Wet grid hour", False: "Dry grid hour"})
     pair = ["camera_id", "hour"]
     matched = observed[observed.groupby(pair, observed=True)["period"].transform("nunique").eq(2)].copy()
     if matched.empty:
