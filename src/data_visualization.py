@@ -53,6 +53,13 @@ HOUR = "Hour (Bangkok)"
 MAP_MAX_RADIUS = 13
 
 
+CLUSTER_EPS_DEGREES = 0.012   # about 1.3 km, same as the Colab DBSCAN cell
+CLUSTER_MIN_CAMERAS = 3
+CLUSTER_COLORS = ["#E6194B", "#3CB44B", "#0082C8", "#F58231", "#911EB4",
+                  "#46C8DC", "#F032E6", "#9A6324", "#008080", "#808000"]
+NOISE_COLOR = "#8C97A5"
+
+
 RATE_TOOLTIP = alt.Tooltip("vehicles_per_image:Q", title=RATE, format=".2f")
 
 
@@ -277,38 +284,74 @@ def relationships_view(lake):
 
 # Maps
 
-def camera_map(mappable, scale_max, color):
-    """Encode positive averages by symbol area on a stable, dataset-wide scale."""
-    data = mappable.copy()
+def location_clusters(data):
+    """DBSCAN on camera coordinates. Clusters are numbered 1, 2, ... from largest; -1 is outside any cluster."""
+    try:
+        from sklearn.cluster import DBSCAN
+    except ImportError:
+        return pd.Series(-1, index=data.index)
+    labels = pd.Series(DBSCAN(eps=CLUSTER_EPS_DEGREES, min_samples=CLUSTER_MIN_CAMERAS)
+                       .fit(data[["latitude", "longitude"]]).labels_, index=data.index)
+    order = labels[labels.ge(0)].value_counts().index
+    return labels.map({old: new for new, old in enumerate(order, start=1)}).fillna(-1).astype(int)
+
+
+def cluster_hex(cluster):
+    return NOISE_COLOR if cluster < 0 else CLUSTER_COLORS[(cluster - 1) % len(CLUSTER_COLORS)]
+
+
+def rgb(hex_color):
+    return [int(hex_color[index:index + 2], 16) for index in (1, 3, 5)]
+
+
+def camera_map(data, scale_max):
+    """Color = location cluster (DBSCAN). Area = detections per image on a stable, dataset-wide scale."""
+    data = data.copy()
     rate = data["vehicles_per_image"]
     data["marker_radius"] = MAP_MAX_RADIUS * rate.div(scale_max).pow(0.5)
+    data["fill"] = data["cluster"].map(lambda cluster: [*rgb(cluster_hex(cluster)), 210])
+    data["cluster_label"] = data["cluster"].map(lambda cluster: "Outside clusters" if cluster < 0 else f"Cluster {cluster}")
     data["mean_label"] = rate.map(lambda value: format_metric(value, ".2f"))
     data["detection_label"] = data["detections"].where(data["images"].gt(0)).map(format_metric)
     data["image_label"] = data["images"].map(format_metric)
     data["status"] = data["images"].gt(0).map({True: "Observed", False: "No processed images"})
-    fields = ["camera_id", "camera_name", "road", "latitude", "longitude", "marker_radius",
-              "mean_label", "detection_label", "image_label", "status"]
+    fields = ["camera_id", "camera_name", "road", "latitude", "longitude", "marker_radius", "fill",
+              "cluster_label", "mean_label", "detection_label", "image_label", "status"]
     south, north = data["latitude"].min(), data["latitude"].max()
     west, east = data["longitude"].min(), data["longitude"].max()
     latitude, longitude = (south + north) / 2, (west + east) / 2
     span = max(east - west, (north - south) / cos(radians(latitude)), 0.015625)
     view = pdk.ViewState(latitude=latitude, longitude=longitude,
                          zoom=min(14, max(10, 10 + log2(0.25 / span))), min_zoom=10, max_zoom=18)
-    options = {"get_position": "[longitude, latitude]", "radius_units": "'pixels'", "pickable": True, "opacity": 0.8}
-    rgb = [int(color[index:index + 2], 16) for index in (1, 3, 5)]
+    options = {"get_position": "[longitude, latitude]", "radius_units": "'pixels'", "pickable": True}
     positive = pdk.Layer("ScatterplotLayer", data.loc[rate.gt(0), fields], id="positive-rate",
-                         get_radius="marker_radius", get_fill_color=[*rgb, 200], **options)
+                         get_radius="marker_radius", get_fill_color="fill", stroked=True,
+                         get_line_color=[255, 255, 255], line_width_units="'pixels'", get_line_width=0.8, **options)
     statuses = [field for field in fields if field != "marker_radius"]
     zero = pdk.Layer("ScatterplotLayer", data.loc[rate.eq(0), statuses], id="observed-zero", get_radius=3,
-                     get_fill_color=[255, 255, 255], get_line_color=rgb, stroked=True,
+                     get_fill_color=[255, 255, 255], get_line_color="fill", stroked=True,
                      line_width_units="'pixels'", get_line_width=1.4, **options)
     missing = pdk.Layer("ScatterplotLayer", data.loc[rate.isna(), statuses], id="missing-observation", get_radius=3,
                         get_fill_color=[140, 151, 165], **options)
     return pdk.Deck(layers=[missing, zero, positive], initial_view_state=view, map_style=pdk.map_styles.LIGHT,
                     views=[pdk.View(type="MapView", controller={"scrollZoom": True})],
-                    tooltip={"text": "Camera {camera_id} · {camera_name}\n{road}\n{status}\n"
+                    tooltip={"text": "{cluster_label}\nCamera {camera_id} · {camera_name}\n{road}\n{status}\n"
                                      "Detections per image: {mean_label}\nVehicle detections: {detection_label}\n"
                                      "Images analyzed: {image_label}"})
+
+
+def chip(hex_color, diameter=11):
+    return (f'<span style="display:inline-block;border-radius:50%;width:{diameter:.1f}px;height:{diameter:.1f}px;'
+            f'background:{hex_color};opacity:.85;vertical-align:middle"></span>')
+
+
+def cluster_summary(points):
+    grouped = points.groupby("cluster")
+    summary = grouped.agg(cameras=("camera_id", "count"), detections=("detections", "sum"), images=("images", "sum"))
+    summary["vehicles_per_image"] = summary["detections"].div(summary["images"].where(summary["images"].gt(0)))
+    summary = summary.reset_index().sort_values("cluster", key=lambda c: c.where(c.ge(0), 10**6))
+    summary["cluster"] = summary["cluster"].map(lambda c: "Outside clusters" if c < 0 else f"Cluster {c}")
+    return summary.rename(columns={"cluster": "Cluster", "cameras": "Cameras"})
 
 
 # Streamlit views for traffic patterns
@@ -348,6 +391,7 @@ def overview(cells, types, weighting):
     if mix["share"].notna().any():
         render(vehicle_bars(mix))
         st.caption("Shares use all detections in the selected cameras, dates, and hours. Detailed labels share their family color.")
+        classified_composition(cells, types)
     else:
         st.info("Vehicle composition requires at least one detection in the selected scope.")
 
@@ -364,22 +408,51 @@ def overview(cells, types, weighting):
         )
 
 
+def classified_composition(cells, types):
+    """Second chart: only detections with an accepted detailed (SigLIP) label, shares of those detections."""
+    classified = [col for col in types if col not in YOLO_COLUMNS and not col.endswith("(YOLO only)")]
+    if not classified:
+        return
+    counts = cells[classified].sum()
+    total = counts.sum()
+    if not total:
+        return
+    images = cells["images"].sum()
+    mix = pd.DataFrame({
+        "vehicle_type": [col.split(":", 1)[-1] for col in classified],
+        "detections": counts.values, "images": images,
+        "share": counts.values / total,
+        "vehicles_per_image": counts.values / images if images else float("nan"),
+    })
+    mix = mix[mix["detections"].gt(0)]
+    st.subheader("Composition of classified vehicles only")
+    render(vehicle_bars(mix))
+    st.caption(f"Shares use only the {format_metric(total)} detections with an accepted detailed label "
+               f"({total / cells['vehicles'].sum():.1%} of all detections in this scope). "
+               "Detections that kept only a YOLO class are excluded here.")
+
+
 def spatial(cameras, roads, color, map_scale):
     st.subheader("Average detections at CCTV locations")
     points = cameras.dropna(subset=["latitude", "longitude"])
     if points.empty:
         st.info("No coordinates are available for the selected cameras.")
     else:
-        st.pydeck_chart(camera_map(points, map_scale, color), height=455)
+        points = points.assign(cluster=location_clusters(points))
+        st.pydeck_chart(camera_map(points, map_scale), height=455)
         symbols = []
         for proportion in (0.1, 0.4, 1):
-            diameter = 2 * MAP_MAX_RADIUS * proportion ** 0.5
-            symbols.append(f'<span style="display:inline-block;border-radius:50%;width:{diameter:.1f}px;'
-                           f'height:{diameter:.1f}px;background:{color};opacity:.8;vertical-align:middle"></span> '
-                           f'{map_scale * proportion:.1f}')
+            symbols.append(f"{chip('#64748B', 2 * MAP_MAX_RADIUS * proportion ** 0.5)} {map_scale * proportion:.1f}")
+        clusters = sorted(points["cluster"].unique(), key=lambda c: (c < 0, c))
+        legend = [f"{chip(cluster_hex(c))} {'Outside clusters' if c < 0 else f'Cluster {c}'}" for c in clusters]
         st.markdown("**Detections per image** &nbsp; " + " &emsp; ".join(symbols), unsafe_allow_html=True)
-        st.caption("Circle area is proportional to detections per image on a fixed scale. "
-                   "Hollow circle = observed zero. Gray dot = no analyzed images.")
+        st.markdown("**Location cluster** &nbsp; " + " &emsp; ".join(legend), unsafe_allow_html=True)
+        st.caption("Circle area is proportional to detections per image on a fixed scale. Color shows the location "
+                   "cluster: DBSCAN groups cameras within about 1.3 km of each other when at least "
+                   f"{CLUSTER_MIN_CAMERAS} are close together. Gray color = outside any cluster. "
+                   "Hollow circle = observed zero. Small gray dot = no analyzed images.")
+        with st.expander("Cluster statistics"):
+            st.dataframe(cluster_summary(points), column_config=TABLE_FORMATS, hide_index=True, width="stretch")
     if len(points) < len(cameras):
         st.caption(f"{len(cameras) - len(points):,} cameras without coordinates are listed in the camera table.")
 
